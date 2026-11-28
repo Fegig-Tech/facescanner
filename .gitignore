@@ -1,0 +1,13 @@
+node_modules/
+package-lock.json
+build/
+packages/*/dist/
+packages/*/src/
+packages/*/LICENSE
+examples/web/main.js
+examples/web/main.js.map
+*.tgz
+*.log
+.DS_Store
+.env
+.env.*

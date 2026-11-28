@@ -1,0 +1,62 @@
+{
+  "name": "@fegig-tech/facescanner-web",
+  "description": "Face liveness detection, face enrollment and face authentication in the browser. Framework-free, runs on-device with MediaPipe, no per-check fees.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Fegig Tech",
+  "homepage": "https://github.com/Fegig-Tech/facescanner#readme",
+  "bugs": {
+    "url": "https://github.com/Fegig-Tech/facescanner/issues"
+  },
+  "sideEffects": false,
+  "files": [
+    "dist",
+    "src"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "node ../../scripts/build.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fegig-Tech/facescanner.git",
+    "directory": "packages/web"
+  },
+  "keywords": [
+    "liveness",
+    "liveness-detection",
+    "face-liveness",
+    "liveness-check",
+    "face-detection",
+    "face-verification",
+    "face-authentication",
+    "face-enrollment",
+    "face-scanner",
+    "anti-spoofing",
+    "kyc",
+    "ekyc",
+    "selfie",
+    "identity-verification",
+    "biometrics",
+    "fintech",
+    "mediapipe",
+    "webcam",
+    "browser",
+    "javascript",
+    "typescript"
+  ],
+  "main": "dist/web/index.js",
+  "types": "dist/web/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/web/index.d.ts",
+      "default": "./dist/web/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "peerDependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3"
+  }
+}

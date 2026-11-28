@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FaceScanner web example</title>
+    <style>
+      :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: Canvas; color: CanvasText; }
+      header { padding: 16px 20px 0; }
+      h1 { margin: 0 0 4px; font-size: 20px; }
+      header p { margin: 0; opacity: 0.7; font-size: 14px; }
+      nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 14px 20px; align-items: center; }
+      nav button { padding: 9px 16px; border-radius: 20px; border: 1px solid color-mix(in srgb, CanvasText 25%, transparent); background: none; color: inherit; font: inherit; cursor: pointer; }
+      nav button[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+      nav label { margin-left: auto; font-size: 14px; display: flex; gap: 6px; align-items: center; }
+      main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); }
+      #scan { min-height: 560px; display: flex; }
+      #result { padding: 20px; display: none; }
+      #result.shown { display: block; }
+      #photos { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+      #photos figure { margin: 0; text-align: center; font-size: 13px; }
+      #photos img { width: 132px; height: 132px; object-fit: cover; border-radius: 12px; display: block; margin-bottom: 4px; }
+      pre { padding: 14px; border-radius: 12px; background: color-mix(in srgb, CanvasText 8%, transparent); overflow: auto; font-size: 12.5px; }
+      #again { padding: 10px 18px; border-radius: 20px; border: 0; background: #2563eb; color: #fff; font: inherit; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>FaceScanner web example</h1>
+      <p>Enroll a face, authenticate, or run a liveness check in the browser. Nothing leaves this page.</p>
+    </header>
+    <nav>
+      <button type="button" data-mode="enroll">Enroll</button>
+      <button type="button" data-mode="authenticate">Authenticate</button>
+      <button type="button" data-mode="liveness">Liveness</button>
+      <label><input type="checkbox" id="simulate" /> Simulate a person (no camera)</label>
+    </nav>
+    <main>
+      <div id="scan"></div>
+      <section id="result" aria-live="polite">
+        <h2 id="verdict"></h2>
+        <div id="photos"></div>
+        <pre id="summary"></pre>
+        <button type="button" id="again">Scan again</button>
+      </section>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

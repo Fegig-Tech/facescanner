@@ -1,0 +1,35 @@
+{
+  "name": "facescanner",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Source for @fegig-tech/facescanner-react-native and @fegig-tech/facescanner-web.",
+  "license": "MIT",
+  "author": "Fegig Tech",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fegig-Tech/facescanner.git"
+  },
+  "scripts": {
+    "build": "node scripts/build.cjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npm run build",
+    "test": "node --test \"test/*.test.cjs\"",
+    "size": "node scripts/size.cjs",
+    "example:web": "node examples/web/serve.cjs"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3",
+    "@types/react": "~19.1.10",
+    "esbuild": "^0.28.2",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "react-native-vision-camera": "4.7.3",
+    "react-native-vision-camera-face-detector": "1.9.1",
+    "react-native-worklets-core": "1.6.2",
+    "react-test-renderer": "19.1.0",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

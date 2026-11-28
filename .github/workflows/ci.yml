@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Install
+        run: npm install --no-package-lock --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Test (builds both packages first)
+        run: npm test
+
+      - name: Size
+        run: npm run size
+
+      - name: Pack react-native (dry run)
+        working-directory: packages/react-native
+        run: npm pack --dry-run --ignore-scripts
+
+      - name: Pack web (dry run)
+        working-directory: packages/web
+        run: npm pack --dry-run --ignore-scripts

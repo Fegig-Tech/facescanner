@@ -1,0 +1,34 @@
+{
+  "expo": {
+    "name": "FaceScanner Example",
+    "slug": "facescanner-example",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "tech.fegig.facescanner.example",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "tech.fegig.facescanner.example"
+    },
+    "plugins": [
+      [
+        "react-native-vision-camera",
+        {
+          "cameraPermissionText": "$(PRODUCT_NAME) uses the camera to check that it is really you.",
+          "enableMicrophonePermission": false
+        }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ]
+    ]
+  }
+}
