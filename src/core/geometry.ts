@@ -19,6 +19,12 @@ export interface Placement {
   /** Face centre in frame coordinates (0..1). */
   cx: number;
   cy: number;
+  /**
+   * The face centre's signed distance from the oval's centre, across and down:
+   * 0 at the centre, -0.5 on the left or top edge, 0.5 on the right or bottom.
+   */
+  dx: number;
+  dy: number;
 }
 
 /**
@@ -50,6 +56,8 @@ export function measure(
     offset: Math.hypot(acrossWidth, acrossHeight),
     cx,
     cy,
+    dx: acrossWidth,
+    dy: acrossHeight,
   };
 }
 

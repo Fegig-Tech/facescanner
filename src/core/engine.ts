@@ -17,6 +17,7 @@ import type {
   FailureReason,
   Guidance,
   LivenessAction,
+  LiveReading,
   LivenessConfig,
   ResolvedConfig,
   RestartReason,
@@ -64,6 +65,19 @@ interface SeenFace {
   at: number;
   trackingId: number | undefined;
 }
+
+const NO_FACE: LiveReading = Object.freeze({
+  face: false,
+  offsetX: 0,
+  offsetY: 0,
+  size: 0,
+  yaw: 0,
+  pitch: 0,
+  roll: 0,
+  eyesOpen: 0,
+  smile: 0,
+  actionProgress: 0,
+});
 
 /**
  * The scan state machine. Feed it face observations frame by frame; read the
@@ -140,6 +154,10 @@ export class LivenessEngine {
   /** The latest time the engine has been told about. Never goes backwards. */
   private clock = 0;
 
+  // Animation
+  private actionProgress = 0;
+  private live: LiveReading = NO_FACE;
+
   // Lighting
   private brightness: number | null = null;
   private lightIssue: 'too_dark' | 'too_bright' | null = null;
@@ -205,7 +223,15 @@ export class LivenessEngine {
   }
 
   /**
-   * Report how bright the scene is: mean luminance 0..1, or null when it
+   * Readings from the latest frame for animation: where the face is, how the
+   * head is turned and how far the current action has got. Unlike the
+   * snapshot they change on every frame and never notify subscribers, so read
+   * them right after feeding a frame.
+   */
+  getLive = (): LiveReading => this.live;
+
+  /**
+   * Report how bright the scene is: a light level 0..1, or null when it
    * cannot be measured. Adapters call this a couple of times a second. While
    * the scene is too dark or washed out the flow waits and says why. After
    * `timing.lightPatienceMs` with a well framed face it carries on anyway:
@@ -244,6 +270,8 @@ export class LivenessEngine {
       this.frameAspect = frameAspect;
     }
     if (this.isOver() || !Number.isFinite(now)) return this.snapshot;
+    this.actionProgress = 0;
+    this.live = NO_FACE;
 
     // One clock that never runs backwards: every timer below depends on it.
     const time = Math.max(now, this.clock);
@@ -283,9 +311,32 @@ export class LivenessEngine {
 
     const usable = faces.filter(isUsableFace).map(cleanFace);
     const { primary, crowded } = pickPrimary(usable, this.config.thresholds.secondaryFaceRatio);
-    if (primary) this.onFace(primary, crowded, time);
-    else this.onNoFace(time);
+    if (primary) {
+      this.onFace(primary, crowded, time);
+      if (!this.isOver()) this.live = this.readLive(primary);
+    } else {
+      this.onNoFace(time);
+    }
     return this.commit();
+  }
+
+  private readLive(face: FaceObservation): LiveReading {
+    const placement = measure(face, this.frameAspect, this.config.previewAspect);
+    const left = face.leftEyeOpen;
+    const right = face.rightEyeOpen;
+    return {
+      face: true,
+      offsetX: placement.dx * 2,
+      offsetY: placement.dy * 2,
+      size: placement.width,
+      yaw: face.yaw,
+      pitch: face.pitch - this.basePitch,
+      roll: face.roll,
+      eyesOpen: left !== undefined && right !== undefined ? (left + right) / 2 : 1,
+      smile: face.smile ?? 0,
+      // Only while an action is being asked for; the cool-down after a pass shows the next step from 0.
+      actionProgress: this.status === 'challenge' ? this.actionProgress : 0,
+    };
   }
 
   /**
@@ -541,8 +592,12 @@ export class LivenessEngine {
       smileFloor: this.smileFloor,
       hold: this.wantsCapture(action) && actionKind(action) === 'pose',
     });
-    if (verdict.passed) this.pass(action, now);
-    else this.guidance = verdict.hint ?? 'perform_action';
+    if (verdict.passed) {
+      this.pass(action, now);
+    } else {
+      this.guidance = verdict.hint ?? 'perform_action';
+      this.actionProgress = verdict.progress;
+    }
   }
 
   private finalize(face: FaceObservation, placement: Placement, crowded: boolean, now: number): void {
@@ -702,6 +757,8 @@ export class LivenessEngine {
     this.status = 'positioning';
     this.guidance = 'no_face';
     this.detector = null;
+    this.actionProgress = 0;
+    this.live = NO_FACE;
     this.armedAt = 0;
     this.cooldownUntil = -1;
     this.slotTimeouts = 0;

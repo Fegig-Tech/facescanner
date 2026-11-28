@@ -116,7 +116,11 @@ test('each package depends only on its own platform', () => {
   for (const name of ['react', 'react-native', 'react-native-vision-camera', 'react-native-vision-camera-face-detector']) {
     assert.ok(nativePeers.includes(name), `${name} is a peer dependency`);
   }
-  assert.ok(nativePeers.includes('react-native-worklets-core'), 'the frame-processor runtime is declared too');
+  // VisionCamera cannot run without these two, so an install that lacks them should warn.
+  assert.ok(nativePeers.includes('react-native-nitro-modules'));
+  assert.ok(nativePeers.includes('react-native-nitro-image'));
+  // Detection runs natively: no worklets runtime or Babel plugin is asked of the app.
+  assert.ok(!nativePeers.some((name) => name.includes('worklets')), 'no worklets library is required');
   for (const key of Object.keys(packages)) assert.equal(manifest(key).dependencies, undefined, `${key} has no runtime dependencies`);
 });
 

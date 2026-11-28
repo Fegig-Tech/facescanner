@@ -184,5 +184,6 @@ async function selfTest(imageUrl: string): Promise<void> {
 }
 
 const testImage = params.get('selftest');
-if (testImage) void selfTest(testImage);
+if (params.has('probe')) void import('./probe').then((module) => module.probe());
+else if (testImage) void selfTest(testImage);
 else start();

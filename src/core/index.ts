@@ -37,6 +37,7 @@ export type {
   FailureReason,
   Guidance,
   LivenessAction,
+  LiveReading,
   LivenessConfig,
   PhotoMeta,
   ResolvedConfig,
@@ -55,5 +56,5 @@ export type {
   Thresholds,
   Timing,
 } from './types';
-export { lumaBrightness, rgbaBrightness } from './light';
+export { exposureBrightness, lumaBrightness, pixelBrightness, rgbaBrightness } from './light';
 export { DEFAULT_PREVIEW_ASPECT } from './geometry';

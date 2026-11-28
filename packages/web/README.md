@@ -11,8 +11,9 @@ It is built for fintech, KYC onboarding, account recovery and any web app that n
 - **Three flows:** enroll a face from several angles, authenticate with a scan that takes a few seconds, or run a standalone liveness check.
 - **Framework-free.** Plain JavaScript or TypeScript; works inside React, Vue, Svelte, Angular and Next.js.
 - **Runs in the browser.** No account, no API key, no per-check fee. Nothing is uploaded unless you upload it.
-- **Small.** About 14 kB gzipped of its own code. MediaPipe (the face model) is loaded only when the scanner opens.
+- **Small.** About 17 kB gzipped of its own code. MediaPipe (the face model) is loaded only when the scanner opens.
 - **Guides the user:** head-shaped oval, "move closer", "move away", "too dark", "hold still", a progress ring and step markers.
+- **Feels alive:** the ring fills as the head turns and retreats if it turns back, a small line-drawn face copies the user (turns, blinks, smiles) and arrows point the way, with a ripple when a step passes and a flash when a photo is taken. Plain CSS, no animation library.
 - **Harder to fool than a simple gesture check:** random action order, actions detected as changes over time, one-person continuity, and a hook to verify on your server.
 
 > Building a mobile app? Use [`@fegig-tech/facescanner-react-native`](https://www.npmjs.com/package/@fegig-tech/facescanner-react-native). The two packages are separate so they cannot be mixed up.
@@ -77,6 +78,22 @@ In Next.js, render it from a client component (`'use client'`). Importing the pa
 
 Every preset can be changed with `actions`, `actionCount` and `captureActions`. Available actions: `blink`, `smile`, `turn_left`, `turn_right`, `look_up`, `look_down`, `nod`. With two or more actions the scanner always mixes an expression (blink, smile) with a head movement; expressions are the ones a printed photo cannot do.
 
+### Choosing your own poses
+
+Each mode comes with its own poses, so most pages only pass `mode`. When you want a different set, list them in the order you want with `sequence`:
+
+```ts
+mountFaceScanner(container, {
+  mode: 'enroll',
+  sequence: ['smile', 'turn_left', 'turn_right', 'look_up', 'look_down'],
+  onComplete: save,
+});
+```
+
+The scanner asks for exactly those, in that order. The straight-on ("neutral") photo is not listed: it is always taken at the end unless you pass `finalCapture: false`.
+
+A fixed order suits enrollment. For authentication and liveness checks keep the random order the modes use by default, or have your server choose the sequence for each session: an order that never changes is one somebody can record a video for.
+
 ## What you get back
 
 ```ts
@@ -131,13 +148,16 @@ While `verify` runs the scanner shows a "Checking" state. Resolve `true` to acce
 | `onEvent(event)` | | Every engine event, for analytics |
 | `onError(error)` | | Camera, detector or model-loading errors |
 | `verify(result)` | | Accept or reject the finished scan |
-| `actions`, `actionCount`, `randomize` | by mode | Which actions, how many, and whether to shuffle |
+| `sequence` | | Exactly these actions, in this order. See [Choosing your own poses](#choosing-your-own-poses) |
+| `actions`, `actionCount`, `randomize` | by mode | Which actions to draw from, how many, and whether to shuffle |
 | `sessionId` | generated | Your own session identifier, echoed in the result |
 | `captureActions` | by mode | `'none'`, `'poses'` or `'all'` |
 | `finalCapture` | `true` | Take the frontal photo at the end |
 | `lightCheck` | `true` | Measure the brightness of the face and ask for better light. After `timing.lightPatienceMs` (6 s) it carries on in the light there is |
 | `thresholds`, `timing` | | Fine-tune detection and timing |
 | `allowRetry`, `showSteps` | `true` | Failure-screen retry button; step markers |
+| `showCoach` | `true` | The coach: a small line-drawn face under the oval that copies the user's head, blinks and smiles with them, and shows arrows for the way to turn |
+| `animations` | `true` | Decorative movement (the ring swelling when a step passes, the ripple, the shutter flash, text sliding in). Also left out when the system asks for reduced motion. The ring always shows progress |
 | `strings` | English | Translate or re-word any text |
 | `theme` | follows light/dark | `background`, `text`, `accent`, `success`, `danger`, `track`, `fontFamily`… |
 | `mediapipe` | CDN | `{ wasmPath, modelPath, delegate, blinkGain, smileGain, invertYaw, invertPitch }` |

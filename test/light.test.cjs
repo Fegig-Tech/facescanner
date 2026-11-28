@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { lumaBrightness, rgbaBrightness } = require('../packages/react-native/dist/core/index.js');
+const { exposureBrightness, lumaBrightness, rgbaBrightness } = require('../packages/react-native/dist/core/index.js');
 
 const close = (actual, expected, tolerance = 0.01) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} is not within ${tolerance} of ${expected}`);
@@ -52,4 +52,34 @@ test('canvas pixels are weighted the way the eye sees brightness', () => {
   assert.ok(rgbaBrightness(rgba(0, 255, 0)) > rgbaBrightness(rgba(255, 0, 0)), 'green reads brighter than red');
   assert.ok(rgbaBrightness(rgba(255, 0, 0)) > rgbaBrightness(rgba(0, 0, 255)), 'red reads brighter than blue');
   assert.equal(rgbaBrightness(new Uint8ClampedArray(0)), null);
+});
+
+test('a camera exposure read-out becomes a light level: longer shutter and higher ISO mean a darker scene', () => {
+  // f/2 at 1/64 s and ISO 100 is exposure value 8, which sits in the middle of the scale.
+  close(exposureBrightness(100, 1 / 64, 2), 0.5, 1e-9);
+  const office = exposureBrightness(200, 1 / 60, 2);
+  const livingRoom = exposureBrightness(800, 1 / 30, 2);
+  const televisionOnly = exposureBrightness(3200, 1 / 30, 2);
+  const sunlight = exposureBrightness(50, 1 / 2000, 2);
+  assert.ok(office > livingRoom && livingRoom > televisionOnly, 'darker scenes read lower');
+  assert.ok(livingRoom > 0.18, `an ordinary room (${livingRoom}) is above the default "too dark" limit`);
+  assert.ok(televisionOnly < 0.18, `a room lit by a screen (${televisionOnly}) is below it`);
+  assert.ok(sunlight > office && sunlight < 0.92, `daylight (${sunlight}) is bright but not "too bright"`);
+  // A wider lens gathers more light for the same settings, so the scene itself was darker.
+  assert.ok(exposureBrightness(400, 1 / 30, 1.8) < exposureBrightness(400, 1 / 30, 2.4));
+  // The scale is clamped.
+  assert.equal(exposureBrightness(1e9, 10, 2), 0);
+  assert.equal(exposureBrightness(1, 1e-9, 2), 1);
+});
+
+test('a camera that reports no exposure gives no light level rather than a wrong one', () => {
+  assert.equal(exposureBrightness(0, 1 / 30, 2), null);
+  assert.equal(exposureBrightness(400, 0, 2), null);
+  assert.equal(exposureBrightness(-100, 1 / 30, 2), null);
+  assert.equal(exposureBrightness(Number.NaN, 1 / 30, 2), null);
+  assert.equal(exposureBrightness(400, Number.POSITIVE_INFINITY, 2), null);
+  assert.equal(exposureBrightness(undefined, undefined), null);
+  // An unknown lens falls back to a typical phone aperture instead of failing.
+  assert.equal(exposureBrightness(100, 1 / 64, 0), exposureBrightness(100, 1 / 64, 2));
+  assert.equal(exposureBrightness(100, 1 / 64, Number.NaN), exposureBrightness(100, 1 / 64));
 });
