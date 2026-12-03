@@ -85,11 +85,11 @@ jobs:
 
       # A version that is already on npm is left alone, so the run can be repeated
       # after a partial failure and the tag of a hand-published version still passes.
-      - name: Publish @fegig-tech/facescanner-react-native
+      - name: Publish react-native-liveness
         working-directory: packages/react-native
         run: |
-          if npm view "@fegig-tech/facescanner-react-native@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
-            echo "::notice::@fegig-tech/facescanner-react-native@$VERSION is already on npm, not publishing it again"
+          if npm view "react-native-liveness@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
+            echo "::notice::react-native-liveness@$VERSION is already on npm, not publishing it again"
           elif [ "$PRIVATE" = "true" ]; then
             npm publish --access public --ignore-scripts
           else
@@ -101,11 +101,11 @@ jobs:
           PRIVATE: ${{ github.event.repository.private }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Publish @fegig-tech/facescanner-web
+      - name: Publish liveness-web
         working-directory: packages/web
         run: |
-          if npm view "@fegig-tech/facescanner-web@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
-            echo "::notice::@fegig-tech/facescanner-web@$VERSION is already on npm, not publishing it again"
+          if npm view "liveness-web@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
+            echo "::notice::liveness-web@$VERSION is already on npm, not publishing it again"
           elif [ "$PRIVATE" = "true" ]; then
             npm publish --access public --ignore-scripts
           else

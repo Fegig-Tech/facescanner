@@ -13,8 +13,8 @@ const esbuild = require('esbuild');
 
 const root = path.join(__dirname, '..');
 const entries = [
-  ['@fegig-tech/facescanner-react-native', 'src/native/index.ts', ['react', 'react/jsx-runtime', 'react-native', 'react-native-vision-camera', 'react-native-vision-camera-face-detector']],
-  ['@fegig-tech/facescanner-web', 'src/web/index.ts', ['@mediapipe/tasks-vision']],
+  ['react-native-liveness', 'src/native/index.ts', ['react', 'react/jsx-runtime', 'react-native', 'react-native-vision-camera', 'react-native-vision-camera-face-detector']],
+  ['liveness-web', 'src/web/index.ts', ['@mediapipe/tasks-vision']],
   ['engine only (shared core)', 'src/core/index.ts', []],
 ];
 

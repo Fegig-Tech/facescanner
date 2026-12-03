@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FaceScanner Example",
+    "name": "Liveness Example",
     "slug": "facescanner-example",
     "version": "1.0.0",
     "orientation": "portrait",

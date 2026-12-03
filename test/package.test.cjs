@@ -13,8 +13,8 @@ const path = require('node:path');
 
 const root = path.join(__dirname, '..');
 const packages = {
-  'react-native': { name: '@fegig-tech/facescanner-react-native', parts: ['core', 'native', 'react'], entry: 'native' },
-  web: { name: '@fegig-tech/facescanner-web', parts: ['core', 'web'], entry: 'web' },
+  'react-native': { name: 'react-native-liveness', parts: ['core', 'native', 'react'], entry: 'native' },
+  web: { name: 'liveness-web', parts: ['core', 'web'], entry: 'web' },
 };
 
 const manifest = (name) => JSON.parse(fs.readFileSync(path.join(root, 'packages', name, 'package.json'), 'utf8'));

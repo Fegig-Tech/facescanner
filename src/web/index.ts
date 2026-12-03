@@ -1,5 +1,5 @@
 /**
- * @fegig-tech/facescanner-web
+ * liveness-web
  *
  * Framework-free: works in plain pages and inside React, Vue, Svelte or Angular.
  * Needs `@mediapipe/tasks-vision` installed unless you pass your own `detector`.

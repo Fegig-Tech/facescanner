@@ -1,5 +1,5 @@
 {
-  "name": "@fegig-tech/facescanner-web",
+  "name": "liveness-web",
   "description": "Face liveness detection, face enrollment and face authentication in the browser. Framework-free, runs on-device with MediaPipe, no per-check fees.",
   "version": "1.0.0",
   "license": "MIT",

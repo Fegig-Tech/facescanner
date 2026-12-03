@@ -7,7 +7,7 @@ import {
   type FaceScanResult,
   type ScanFailure,
   type ScanMode,
-} from '@fegig-tech/facescanner-react-native';
+} from 'react-native-liveness';
 
 const MODES: Array<{ mode: ScanMode; title: string; detail: string }> = [
   { mode: 'enroll', title: 'Enroll a face', detail: 'Photos from the left, right and above, plus a frontal photo' },
@@ -39,13 +39,13 @@ export default function App() {
             }}
             onFailure={setFailure}
             onCancel={() => setMode(null)}
-            onEvent={(event) => console.log('[facescanner]', event.type)}
+            onEvent={(event) => console.log('[liveness]', event.type)}
             // In a real app, send the scan to your backend here and resolve with its verdict:
             // verify={async (scan) => (await api.verifyFace(scan)).match}
           />
         ) : (
           <ScrollView contentContainerStyle={styles.home}>
-            <Text style={styles.heading}>FaceScanner example</Text>
+            <Text style={styles.heading}>Liveness example</Text>
             {MODES.map((item) => (
               <Pressable key={item.mode} style={styles.card} onPress={() => open(item.mode)}>
                 <Text style={styles.cardTitle}>{item.title}</Text>
