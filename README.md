@@ -9,6 +9,11 @@
 
 It is made for fintech, KYC onboarding, account recovery and any product that needs to know a real person is in front of the camera, on **React Native / Expo (iOS and Android)** and in the **browser**.
 
+<p align="center">
+  <img src="./docs/media/liveness-demo.gif" width="300" alt="A liveness check from start to finish: the scanner asks the person to move closer, turn their head to the left, smile and blink, then takes a photo and shows a tick" />
+</p>
+<p align="center"><sub>A whole liveness check, recorded from the <a href="#try-it">web example</a>. The face is the example's drawn stand-in for a person, so no camera or real face is involved.</sub></p>
+
 ## Pick your package
 
 | You are building | Install | Docs |
@@ -49,6 +54,11 @@ mountFaceScanner(document.getElementById('scan')!, {
 
 A head-shaped oval to frame the face, and plain instructions: move closer to the camera, move away from the camera, move into the oval, it is too dark, too much light, only one face please, look straight, turn the other way. The light warning is a firm nudge, not a lock: after a few seconds it lets the user continue. A progress ring and step markers show how far along they are, and instructions are announced to screen readers.
 
+<p align="center">
+  <img src="./docs/media/scan-steps.png" width="900" alt="Four moments of a scan: move closer to the camera, turn your head to the left, smile, all done" />
+</p>
+<p align="center"><sub>The same scan in the light theme. The scanner follows the system's light or dark setting unless you give it your own colours.</sub></p>
+
 **Checks that make it harder to fool**
 
 - Actions are asked in a **random order** every session, and always include an **expression** (blink or smile), which a printed photo cannot perform. Waiting an expression out never turns it into a head movement.
@@ -59,7 +69,11 @@ A head-shaped oval to frame the face, and plain instructions: move closer to the
 
 **Light on your app**
 
-About 14 kB gzipped of JavaScript per package and no native code of its own. The React Native scanner uses only the camera stack you install (VisionCamera and ML Kit): no Skia, SVG, Reanimated or styling library. On the web, MediaPipe is downloaded only when the scanner opens.
+A small amount of JavaScript per package and no native code of its own. The React Native scanner uses only the camera stack you install (VisionCamera 5 and ML Kit through the face detector): no worklets, Skia, SVG, Reanimated or styling library, and no Babel changes. On the web, MediaPipe is downloaded only when the scanner opens.
+
+**Expressive on both platforms**
+
+The progress ring follows the head while an action is carried out. A small line-drawn coach face under the oval mirrors the user (head, blinks, smiles) and points the way for turn, look and nod actions. Passed steps, photos and success are marked with a pulse, ripple, shutter flash and tick. On React Native it is plain views and React Native's built-in Animated, on the web plain CSS: no animation library either way. Decorative motion is left out when the system "reduce motion" setting is on.
 
 ## How it works
 
@@ -100,7 +114,7 @@ npm install
 npm run example:web        # then open http://localhost:5173
 ```
 
-Tick "Simulate a person" to watch a whole flow without a camera.
+Tick "Simulate a person" to watch a whole flow without a camera: a drawn face steps into view, comes closer and does what the scanner asks. The recording at the top of this page is that run.
 
 **On a phone**
 
@@ -108,21 +122,21 @@ Tick "Simulate a person" to watch a whole flow without a camera.
 
 ## Status
 
-Version 0.1.0 is the first release.
+Version 1.0.0 is the first release.
 
 | | State |
 | --- | --- |
-| Engine, session logic, both scanners | Covered by more than 170 automated tests that drive whole flows with simulated faces |
-| Web scanner | Run end to end in desktop Chrome, including MediaPipe on a real photograph |
-| React Native scanner | Built and type-checked against React Native 0.81, VisionCamera 4.7 and face detector 1.9. Not yet through a device matrix |
+| Engine, session logic, both scanners | Covered by more than 220 automated tests that drive whole flows with simulated faces |
+| Web scanner | Run end to end in desktop Chrome, including MediaPipe on a real photograph. Left/right and up/down were checked against real photographs |
+| React Native scanner on Android | Built and run on a physical Android phone (OnePlus, Android 16) with VisionCamera 5 on React Native 0.81 / Expo SDK 54 (New Architecture). Faces are detected at about 17 frames per second, a whole liveness flow completed, the photo is saved and displays upright, and left/right matched the instructions |
+| React Native scanner on iOS | Not run on a device by us. Left/right follows from the libraries' source code |
 
-Two things are derived from the libraries' source and documentation rather than checked on a device, and are worth trying first on your hardware: which way "left" is on **iOS** and on the **web** (both have an `invertYaw` switch), and the React Native **light check**, which reads frame pixels (switch: `lightCheck`; it can never block for more than a few seconds).
+Not yet through a device matrix. The things worth trying first on your hardware are which way "left" is on **iOS** (there is an `invertYaw` switch in case it is reversed) and the React Native **light check**, whose level comes from the camera's exposure read-out where the camera reports it and otherwise from a tiny snapshot of the preview (switch: `lightCheck`; it can never block for more than a few seconds).
 
 The code was reviewed independently before release, and every defect found has a regression test.
 
 ## Roadmap
 
-- VisionCamera 5 adapter (VisionCamera 4 is no longer maintained upstream).
 - Device and browser test matrix.
 - A screen-colour illumination challenge, checked on the server.
 - A server-side helper for validating sessions, and an optional on-device face-match add-on.
@@ -148,12 +162,12 @@ npm run size        # how much code each package adds to an app
 
 `npm run build` compiles the source once and assembles `packages/*/dist`. The engine is compiled into each package rather than published separately, so an app installs exactly one package.
 
-**Releasing.** Bump `version` in the root and both package manifests and `SDK_VERSION` in `src/core/version.ts` (a test keeps them equal), add a section to `CHANGELOG.md`, then push a `v<version>` tag. The release workflow verifies and publishes both packages. The first publish of each package has to be done by hand so the names exist on npm.
+**Releasing.** Bump `version` in the root and both package manifests and `SDK_VERSION` in `src/core/version.ts` (a test keeps them equal), add a section to `CHANGELOG.md`, then push a `v<version>` tag. The release workflow verifies and publishes both packages, and leaves alone any package whose version is already on npm. The first publish of each package has to be done by hand so the names exist on npm.
 
 ## FAQ
 
 **How do I add liveness detection to a React Native app?**
-Install `@fegig-tech/facescanner-react-native` with VisionCamera and the face detector, then render `<FaceScanner mode="liveness" onComplete={…} />`. See the [React Native guide](./packages/react-native/README.md).
+Install `@fegig-tech/facescanner-react-native` with VisionCamera 5 and the face detector, then render `<FaceScanner mode="liveness" onComplete={…} />`. See the [React Native guide](./packages/react-native/README.md).
 
 **Does it work with Expo?**
 Yes, in development and production builds. Not in Expo Go, because the camera and ML Kit are native code.

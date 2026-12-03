@@ -120,6 +120,37 @@ export interface ScanSnapshot {
   failure: FailureReason | null;
 }
 
+/**
+ * Readings that change on every frame, for animation: a ring that fills as the
+ * head turns, a frame that reacts to where the face is. They are kept out of
+ * the snapshot so that rendering is not triggered thirty times a second; read
+ * them with `engine.getLive()` after feeding a frame.
+ */
+export interface LiveReading {
+  /** A face is in view. When false every other field is 0. */
+  face: boolean;
+  /**
+   * Where the face centre is relative to the oval: 0 at its centre, -1 at its
+   * left or top edge, 1 at its right or bottom edge, as shown on screen.
+   */
+  offsetX: number;
+  offsetY: number;
+  /** Face width as a fraction of the oval's width. */
+  size: number;
+  /** Head angles in degrees, with the engine's conventions: yaw above 0 is the user's own left, pitch above 0 is up. */
+  yaw: number;
+  pitch: number;
+  roll: number;
+  /** How open the eyes are and how much the user is smiling, 0..1. 1 and 0 when the detector does not say. */
+  eyesOpen: number;
+  smile: number;
+  /**
+   * How far the user has got with the action being asked for, 0..1: it rises
+   * as the head turns and falls if it turns back. 0 when no action is running.
+   */
+  actionProgress: number;
+}
+
 export type CaptureKind = 'action' | 'final';
 
 export interface CaptureRequest {
@@ -292,6 +323,25 @@ export interface Timing {
 export interface LivenessConfig {
   /** Default: 'liveness'. */
   mode?: ScanMode;
+  /**
+   * Exactly these actions, in this order: the simplest way to choose your own
+   * poses. Each `mode` already has a sensible set, so this is only for when
+   * you want a different one.
+   *
+   * ```tsx
+   * <FaceScanner mode="enroll" sequence={['smile', 'turn_left', 'turn_right', 'look_up', 'look_down']} />
+   * ```
+   *
+   * The straight-on ("neutral") photo is not listed: it is always taken at the
+   * end unless `finalCapture` is false. A fixed order suits enrollment. For
+   * authentication and liveness checks leave the order random (the default),
+   * or have your server pick the sequence for each session, so that nobody can
+   * prepare a recording that fits.
+   *
+   * Shorthand for `actions` with `randomize: false`; do not combine it with
+   * `actions`, `actionCount`, `randomize: true` or `substituteOnTimeout`.
+   */
+  sequence?: LivenessAction[];
   /**
    * The actions to draw from. With `randomize: false` this is the exact
    * sequence, and it is never changed on the device (use that to run a

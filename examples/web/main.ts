@@ -3,16 +3,13 @@
  *   import { mountFaceScanner } from '@fegig-tech/facescanner-web';
  */
 import {
-  type FaceObservation,
-  type LivenessAction,
   type ScanMode,
-  type ScanSnapshot,
-  type WebFaceDetector,
   type WebFaceScanner,
   type WebScanResult,
   createMediaPipeDetector,
   mountFaceScanner,
 } from '../../src/web';
+import { type SimulatedPerson, createSimulatedPerson } from './person';
 
 const params = new URLSearchParams(location.search);
 const scanHost = document.getElementById('scan') as HTMLElement;
@@ -25,69 +22,21 @@ const modeButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('nav
 
 let mode: ScanMode = (params.get('mode') as ScanMode) || 'authenticate';
 let scanner: WebFaceScanner | null = null;
+let person: SimulatedPerson | null = null;
 simulate.checked = params.has('simulate');
+const seed = params.get('seed');
+const RESULT_DELAY_MS = 1500;
 
-/**
- * A scripted "person" for trying the flow without a camera: it reads what the
- * scanner is asking for and produces the face readings a real person would.
- */
-function simulatedDetector(getSnapshot: () => ScanSnapshot): WebFaceDetector {
-  let action: LivenessAction | null = null;
-  let since = 0;
-  const neutral = (): FaceObservation => ({
-    bounds: { x: 0.3, y: 0.24, width: 0.4, height: 0.52 },
-    yaw: 0,
-    pitch: 0,
-    roll: 0,
-    leftEyeOpen: 0.95,
-    rightEyeOpen: 0.95,
-    smile: 0.05,
-  });
-  return {
-    detect(_video, now) {
-      const snapshot = getSnapshot();
-      const face = neutral();
-      const asking = snapshot.status === 'challenge' && snapshot.guidance !== 'action_passed' ? snapshot.action : null;
-      const holding = snapshot.status === 'capturing' && snapshot.action !== null;
-      if (asking !== action && !holding) {
-        action = asking;
-        since = now;
-      }
-      if (!action) return [face];
-      const t = now - since;
-      const swing = Math.min(1, Math.max(0, (t - 700) / 350));
-      if (action === 'blink' && t > 700 && t < 900) face.leftEyeOpen = face.rightEyeOpen = 0.04;
-      else if (action === 'smile' && t > 700) face.smile = 0.92;
-      else if (action === 'turn_left') face.yaw = 27 * swing;
-      else if (action === 'turn_right') face.yaw = -27 * swing;
-      else if (action === 'look_up') face.pitch = 20 * swing;
-      else if (action === 'look_down') face.pitch = -20 * swing;
-      else if (action === 'nod') face.pitch = t > 700 && t < 1000 ? -16 : 0;
-      return [face];
-    },
-    close() {},
-  };
-}
-
-/** A blank stream so the simulated run needs no camera permission. */
-function blankStream(): MediaStream {
-  const canvas = document.createElement('canvas');
-  canvas.width = 640;
-  canvas.height = 480;
-  const context = canvas.getContext('2d') as CanvasRenderingContext2D;
-  const paint = () => {
-    // Mid-brightness, so the scanner's light check is satisfied.
-    context.fillStyle = `hsl(${(performance.now() / 40) % 360} 30% 45%)`;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    requestAnimationFrame(paint);
-  };
-  paint();
-  return canvas.captureStream(30);
+/** Take the scanner off the page, and the drawn person with it. */
+function tearDown(): void {
+  scanner?.destroy();
+  scanner = null;
+  person?.stop();
+  person = null;
 }
 
 function showResult(result: WebScanResult): void {
-  scanner?.destroy();
-  scanner = null;
+  tearDown();
   scanHost.style.display = 'none';
   resultPanel.classList.add('shown');
   verdict.textContent = `${result.mode} complete in ${(result.durationMs / 1000).toFixed(1)}s`;
@@ -106,26 +55,31 @@ function showResult(result: WebScanResult): void {
 }
 
 function start(): void {
-  scanner?.destroy();
+  tearDown();
   resultPanel.classList.remove('shown');
   scanHost.style.display = 'flex';
   for (const button of modeButtons) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
 
-  const simulated = simulate.checked;
+  // A drawn person who does what the scanner asks: a stream and a detector in one.
+  const stand = simulate.checked ? createSimulatedPerson(() => scanner?.session.engine.getSnapshot() ?? null) : null;
+  person = stand;
   scanner = mountFaceScanner(scanHost, {
     mode,
-    onComplete: showResult,
+    // `?seed=…` repeats the same random order of actions, for comparing two runs.
+    ...(seed ? { seed } : {}),
+    onComplete: (result) => {
+      // Leave "All done" on screen for a moment before swapping to the result.
+      const finished = scanner;
+      setTimeout(() => {
+        if (scanner === finished) showResult(result);
+      }, RESULT_DELAY_MS);
+    },
     onFailure: (failure) => console.warn('scan failed', failure),
     onError: (error) => console.error(error),
     onEvent: (event) => console.debug('[facescanner]', event),
     // In production, send the result to your backend here and resolve with its verdict:
     // verify: async (result) => (await api.verify(result)).ok,
-    ...(simulated
-      ? {
-          stream: blankStream(),
-          detector: () => Promise.resolve(simulatedDetector(() => scanner!.session.engine.getSnapshot())),
-        }
-      : {}),
+    ...(stand ? { stream: stand.stream, detector: stand.detector } : {}),
   });
 }
 
@@ -184,5 +138,6 @@ async function selfTest(imageUrl: string): Promise<void> {
 }
 
 const testImage = params.get('selftest');
-if (testImage) void selfTest(testImage);
+if (params.has('probe')) void import('./probe').then((module) => module.probe());
+else if (testImage) void selfTest(testImage);
 else start();

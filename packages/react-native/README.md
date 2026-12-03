@@ -8,10 +8,16 @@
 
 It is built for fintech, KYC onboarding, account recovery and any app that needs to know a real person is in front of the camera.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Fegig-Tech/facescanner/main/docs/media/liveness-demo.gif" width="300" alt="A liveness check from start to finish: the scanner asks the person to move closer, turn their head to the left, smile and blink, then takes a photo and shows a tick" />
+</p>
+<p align="center"><sub>A whole liveness check. This recording is of the web scanner, with a drawn stand-in for a person so that no real face is shown. The React Native scanner runs the same flow with the same parts on screen: the oval, the progress ring, the coach face, the guidance text and the step markers.</sub></p>
+
 - **Three flows in one component:** enroll a face from several angles, authenticate with a scan that takes a few seconds, or run a standalone liveness check.
 - **Runs on the device.** No account, no API key, no per-check fee. Nothing is uploaded unless you upload it.
-- **Small.** About 14 kB gzipped of JavaScript and no native dependencies of its own beyond the camera stack you already use. No Skia, SVG, Reanimated or styling library.
+- **Small.** A small amount of JavaScript and no native code of its own beyond the camera stack you install. No Skia, SVG, Reanimated, worklets or styling library, and no Babel changes.
 - **Guides the user:** head-shaped oval, "move closer", "move away", "too dark", "hold still", a progress ring and step markers.
+- **Expressive:** the progress ring follows the head while an action is carried out (it fills as you turn and retreats if you turn back). A small line-drawn "coach" face under the oval mirrors the user (it turns and tilts with their head, blinks when they blink, smiles when they smile, dims when nobody is in view) and shows arrows for turn, look and nod actions. A pulse and ripple mark each passed step, a shutter flash marks each photo, guidance text slides in, a tick shows when the scan succeeds, and a slow breathing ring shows while it waits for a face. All of it is drawn with plain views and React Native's built-in Animated, and it is left out when the system "reduce motion" setting is on.
 - **Harder to fool than a simple gesture check:** random action order, actions detected as changes over time, one-person continuity, and a hook to verify on your server.
 - **Yours to restyle and translate:** theme, fonts and every string.
 
@@ -36,40 +42,55 @@ It is built for fintech, KYC onboarding, account recovery and any app that needs
 ## Install
 
 ```sh
-npm install @fegig-tech/facescanner-react-native \
-  react-native-vision-camera@^4 \
-  react-native-vision-camera-face-detector@^1.9 \
-  react-native-worklets-core
+npm install @fegig-tech/facescanner-react-native react-native-vision-camera react-native-vision-camera-face-detector react-native-nitro-modules react-native-nitro-image
 ```
 
-Add the worklets plugin to `babel.config.js` (required by VisionCamera frame processors):
+These are peer dependencies, so your app owns them:
 
-```js
-module.exports = function (api) {
-  api.cache(true);
-  return {
-    presets: ['babel-preset-expo'],
-    plugins: ['react-native-worklets-core/plugin'],
-  };
-};
-```
+| Library | Version |
+| --- | --- |
+| `react-native-vision-camera` | 5.0.10 or later (v5) |
+| `react-native-vision-camera-face-detector` | 2.x |
+| `react-native-nitro-modules` | 0.37.2 or later |
+| `react-native-nitro-image` | 0.15 or later |
 
-**Expo:** add the camera plugin to `app.json` and raise the Android minimum SDK to 26 (the face detector requires it; `npx expo install expo-build-properties`). Then make a development build (`npx expo run:android` / `npx expo run:ios`). It does not run in Expo Go, because the camera and ML Kit are native code.
+Face detection runs natively, as one of the camera's outputs, and only hands the detected faces to JavaScript. So you do not need a worklets library, a Babel plugin, Reanimated or Skia, and you do not change `babel.config.js`.
+
+The package needs React 19 and React Native 0.78 or later: VisionCamera 5's `<Camera>` takes its `ref` the React 19 way.
+
+**Expo:** this needs a development build or a production build. It does not run in Expo Go, because the camera and ML Kit are native code. No config plugin is needed. Put the camera permission in `app.json`:
 
 ```json
 {
   "expo": {
-    "plugins": [
-      ["react-native-vision-camera", { "cameraPermissionText": "$(PRODUCT_NAME) uses the camera to check that it is really you." }],
-      ["expo-build-properties", { "android": { "minSdkVersion": 26 } }]
-    ]
+    "ios": {
+      "infoPlist": {
+        "NSCameraUsageDescription": "$(PRODUCT_NAME) uses the camera to check that it is really you."
+      }
+    },
+    "android": {
+      "permissions": ["android.permission.CAMERA"]
+    }
   }
 }
 ```
 
-**Bare React Native:** add `NSCameraUsageDescription` to `Info.plist` and the `CAMERA` permission to `AndroidManifest.xml`, set `minSdkVersion = 26` in `android/build.gradle`, then `pod install`.
+The face detector's ML Kit dependency needs an iOS deployment target of 15.5 or later. Set it with `expo-build-properties` (`npx expo install expo-build-properties`):
 
-**React 18 or 19?** With React 19 (React Native 0.78+) use face detector 1.9 or 1.10. With React 18 use face detector 1.8.x: newer versions pass the camera `ref` in a way only React 19 supports, and photos cannot be taken without it.
+```json
+{
+  "expo": {
+    "plugins": [["expo-build-properties", { "ios": { "deploymentTarget": "15.5" } }]]
+  }
+}
+```
+
+Then run `npx expo prebuild`, and `npx expo run:android` or `npx expo run:ios`. The default Expo minimum Android SDK (24) works, so there is nothing to change for Android.
+
+**Bare React Native:**
+
+- iOS: set the platform to 15.5 or later in the `Podfile`, add `NSCameraUsageDescription` to `Info.plist`, then run `pod install`.
+- Android: add the `CAMERA` permission to `AndroidManifest.xml`.
 
 ## Quick start
 
@@ -123,6 +144,22 @@ Available actions: `blink`, `smile`, `turn_left`, `turn_right`, `look_up`, `look
 
 `actionCount={0}` gives a plain framed photo with no action at all. That proves nothing about liveness; use it only where another check does that job.
 
+### Choosing your own poses
+
+Each mode comes with its own poses, so most apps only pass `mode`. When you want a different set, list them in the order you want with `sequence`:
+
+```tsx
+<FaceScanner
+  mode="enroll"
+  sequence={['smile', 'turn_left', 'turn_right', 'look_up', 'look_down']}
+  onComplete={save}
+/>
+```
+
+The scanner asks for exactly those, in that order. The straight-on ("neutral") photo is not listed: it is always taken at the end unless you pass `finalCapture={false}`.
+
+A fixed order suits enrollment. For authentication and liveness checks keep the random order the modes use by default, or have your server choose the sequence for each session: an order that never changes is one somebody can record a video for.
+
 ## What you get back
 
 `onComplete` receives the photos and the facts of the session:
@@ -132,7 +169,7 @@ Available actions: `blink`, `smile`, `turn_left`, `turn_right`, `look_up`, `look
   sessionId: 'fs_m3k2x1_0a8f3kd',   // or the id you passed in
   mode: 'enroll',
   photos: [
-    { uri: 'file:///…/a.jpg', path: '/…/a.jpg', width: 1080, height: 1440, kind: 'action', action: 'turn_left', capturedAt: 1764331200000 },
+    { uri: 'file:///…/a.jpg', path: '/…/a.jpg', width: 1080, height: 1440, isMirrored: true, orientation: 'right', kind: 'action', action: 'turn_left', capturedAt: 1764331200000 },
     { uri: 'file:///…/d.jpg', kind: 'final', action: null, /* … */ },
   ],
   selfie: { /* the frontal photo, same object as the last entry above */ },
@@ -141,13 +178,19 @@ Available actions: `blink`, `smile`, `turn_left`, `turn_right`, `look_up`, `look
   timeouts: 0,        // actions that ran out of time
   restarts: 0,        // times the flow started over (face lost or changed)
   substitutions: 0,   // actions swapped after a timeout
-  brightness: 0.46,   // scene brightness 0..1, or null if it could not be measured
+  brightness: 0.46,   // light level 0..1, or null if it could not be measured. How it is measured depends on the device
   score: 1,           // 1 = no friction at all. Not a spoof probability.
-  sdkVersion: '0.1.0',
+  sdkVersion: '1.0.0',
 }
 ```
 
-Photos are files in the app's temporary directory. Upload or copy the ones you need. They are mirrored like the preview (`isMirrored` is true), the way a selfie normally is.
+Photos are JPEG files in the app's temporary directory. Upload or copy the ones you need.
+
+- `width` and `height` describe the upright picture.
+- `orientation` is `'up' | 'left' | 'right' | 'down'` and says how the pixels are stored in the file. Camera photos are usually stored sideways with an EXIF orientation tag; image views and most image libraries apply it for you.
+- `isMirrored` is true for the front camera, like the preview, the way a selfie normally is.
+
+Their size and quality are set with `photoResolution` (default 1440 x 1920) and `photoQuality` (default 0.9).
 
 ## Verifying on your server
 
@@ -187,13 +230,14 @@ On the server, check that the session id is one you issued and has not been used
 | `onError` | `(error) => void` | | Camera or rendering errors |
 | `verify` | `(result) => boolean \| Promise<boolean>` | | Accept or reject the finished scan |
 | `active` | `boolean` | `true` | Set `false` while the screen is not focused to release the camera |
-| `actions` | `LivenessAction[]` | by mode | Actions to draw from, or the exact sequence with `randomize={false}` |
+| `sequence` | `LivenessAction[]` | | Exactly these actions, in this order. See [Choosing your own poses](#choosing-your-own-poses) |
+| `actions` | `LivenessAction[]` | by mode | Actions to draw from at random |
 | `actionCount` | `number` | by mode | How many actions to ask for |
 | `randomize` | `boolean` | `true` | Shuffle and pick actions per session |
 | `sessionId` | `string` | generated | Your own session identifier, echoed in the result |
 | `captureActions` | `'none' \| 'poses' \| 'all'` | by mode | Which actions get a photo |
 | `finalCapture` | `boolean` | `true` | Take the frontal photo at the end |
-| `lightCheck` | `boolean` | `true` | Measure brightness and ask for better light when needed. After `timing.lightPatienceMs` (6 s) it carries on in the light there is |
+| `lightCheck` | `boolean` | `true` | Measure the light and ask for better light when needed. The level comes from the camera's own exposure read-out (ISO and shutter time) when the camera reports it, and otherwise from a tiny (32 px) snapshot of the preview taken about once a second (Android; many Android front cameras do not report exposure). If neither is available the scan runs without the check. After `timing.lightPatienceMs` (6 s) it carries on in the light there is |
 | `maxTimeouts` | `number` | `2` | Fail after more than this many actions time out |
 | `maxRestarts` | `number` | `3` | Fail after starting over more than this many times |
 | `substituteOnTimeout` | `boolean` | by mode | After a timeout, ask for another action of the same kind (a blink for a smile, never a head turn for an expression). Not available with `randomize={false}` |
@@ -201,6 +245,8 @@ On the server, check that the session id is one you issued and has not been used
 | `timing` | `Partial<Timing>` | | Fine-tune timing (`actionTimeoutMs`, `sessionTimeoutMs`…) |
 | `allowRetry` | `boolean` | `true` | Offer "Try again" on the failure screen |
 | `showSteps` | `boolean` | `true` | Show the row of step markers |
+| `showCoach` | `boolean` | `true` | Show the coach, the small face under the oval that mirrors the user and points the way. Also hidden automatically on screens shorter than 620 points |
+| `animations` | `boolean` | `true` | Decorative motion: the pulse and ripple, the shutter flash, text sliding in. Also left out when the system "reduce motion" setting is on. The ring always shows progress |
 | `previewSize` | `number` | fits screen | Width of the oval in points |
 | `previewAspect` | `number` | `1.3` | Height / width of the oval |
 | `theme` | `Partial<FaceScannerTheme>` | | Colours and fonts |
@@ -209,7 +255,9 @@ On the server, check that the session id is one you issued and has not been used
 | `invertYaw` | `boolean` | `false` | Swap left and right (see [Troubleshooting](#troubleshooting)) |
 | `performanceMode` | `'accurate' \| 'fast'` | `'accurate'` | ML Kit detection mode |
 | `shutterSound` | `boolean` | `false` | Play the system shutter sound |
-| `cameraProps` | `Partial<CameraProps>` | | Extra props for the underlying VisionCamera. `isMirrored`, `resizeMode`, `pixelFormat` and `frameProcessor` are ignored: the scanner depends on them |
+| `photoResolution` | `{ width, height }` | 1440 x 1920 | Size the photos aim for, in pixels |
+| `photoQuality` | `number` | `0.9` | JPEG quality, 0 to 1 |
+| `cameraProps` | `Partial<CameraViewProps>` | | Extra props for the underlying VisionCamera v5 `<Camera>`, for example `constraints`. The ones the scanner sets itself are ignored: `device`, `outputs`, `mirrorMode`, `resizeMode`, `isActive`, `ref`, `style` and `onError` (use the scanner's `onError`). Only ask for features the front camera has: one it lacks is reported as a camera error |
 | `onDiscardPhoto` | `(photo) => void` | | Photos taken in a run that was thrown away. Delete the files here if you want them gone at once |
 | `style` | `ViewStyle` | | Style of the root view |
 
@@ -255,6 +303,10 @@ Anything you leave out keeps its default. `defaultStrings` is exported if you wa
 The component is a thin layer over an engine you can drive yourself. `useScanSession` gives you the state and a `feed` function; you supply the camera and the layout.
 
 ```tsx
+import { useMemo, useRef } from 'react';
+import { Platform, Text } from 'react-native';
+import { Camera, type CameraRef, usePhotoOutput } from 'react-native-vision-camera';
+import { createFaceDetectorOutput } from 'react-native-vision-camera-face-detector';
 import {
   type FaceObservation,
   defaultYawSign,
@@ -262,39 +314,59 @@ import {
   fromMLKitFace,
   guidanceText,
   useScanSession,
+  viewProjection,
 } from '@fegig-tech/facescanner-react-native';
 
-const options = useMemo(() => detectionOptions(), []); // must keep its identity between renders
+const cameraRef = useRef<CameraRef>(null);
+const photoOutput = usePhotoOutput({ containerFormat: 'jpeg' });
+const viewWidth = 260; // size of the camera view on screen, in points
+const viewHeight = 338;
 
 const { snapshot, phase, feed, restart } = useScanSession({
-  config: { mode: 'liveness', previewAspect: 1.3 }, // height / width of the frame you draw
+  config: { mode: 'liveness', previewAspect: viewHeight / viewWidth },
   capture: async () => {
-    const photo = await cameraRef.current.takePhoto();
-    return { path: photo.path, uri: `file://${photo.path}`, width: photo.width, height: photo.height };
+    const photo = await photoOutput.capturePhotoToFile({ flashMode: 'off', enableShutterSound: false }, {});
+    return { path: photo.filePath, uri: `file://${photo.filePath}`, width: photo.width, height: photo.height };
   },
   onComplete: (result) => console.log(result),
 });
 
-// `feed` is stable, so this callback is too
-const onFaces = useCallback((faces: Face[], frame: Frame) => {
-  const observations: FaceObservation[] = [];
-  for (const face of faces) {
-    const observation = fromMLKitFace(face, {
-      yawSign: defaultYawSign(Platform.OS),
-      frameWidth: frame.width,
-      frameHeight: frame.height,
-    });
-    if (observation) observations.push(observation);
-  }
-  // upright frame height / width, so the engine knows what your frame shows
-  feed(observations, Math.max(frame.width, frame.height) / Math.min(frame.width, frame.height));
-}, [feed]);
+// Create the face output once: making it again restarts the camera.
+const faceOutput = useMemo(
+  () =>
+    createFaceDetectorOutput({
+      ...detectionOptions(),
+      onFacesDetected: (faces) => {
+        const camera = cameraRef.current;
+        if (!camera) return;
+        const project = viewProjection((p) => camera.convertCameraPointToViewPoint(p), viewWidth, viewHeight);
+        const observations: FaceObservation[] = [];
+        for (const face of faces) {
+          const observation = fromMLKitFace(face, { yawSign: defaultYawSign(Platform.OS), project });
+          if (observation) observations.push(observation);
+        }
+        feed(observations, viewHeight / viewWidth); // `feed` is stable
+      },
+      onError: (error) => console.warn(error),
+    }),
+  [feed],
+);
 
-<Camera faceDetectionOptions={options} faceDetectionCallback={onFaces} isMirrored resizeMode="cover" /* … */ />
+<Camera
+  ref={cameraRef}
+  device="front"
+  isActive
+  outputs={[photoOutput, faceOutput]}
+  mirrorMode="auto"
+  resizeMode="cover"
+  style={{ width: viewWidth, height: viewHeight }}
+/>
 <Text>{guidanceText(snapshot)}</Text>
 ```
 
-`detectionOptions()` matters: it turns on the detector's `autoMode`, which is what makes face positions comparable across devices. `LivenessEngine` itself is plain TypeScript with no React or React Native imports, so the same logic runs in tests and on a server.
+`detectionOptions()` matters: it turns on the detector's `autoMode`, which reports positions in the camera's own coordinates, and `viewProjection` then maps them onto the view you draw, so face positions are comparable across devices. `LivenessEngine` itself is plain TypeScript with no React or React Native imports, so the same logic runs in tests and on a server.
+
+For a custom UI, `engine.getLive()` returns a `LiveReading` on every frame without triggering a render: the face position relative to the oval, the head angles, eyes and smile, and `actionProgress` (0..1, how far the user has got with the current action). The package also exports the pieces the built-in screen uses: `FaceCoach`, `DirectionHint`, `useCoach`, `hintDirection`, `useReducedMotion` and `ProgressRing` (which accepts an `animated` value).
 
 ## Security: what this does and does not do
 
@@ -320,35 +392,38 @@ Be clear with yourself and your users about what an on-device check can promise.
 
 | | Supported |
 | --- | --- |
-| React Native | 0.74 and later, including the New Architecture |
-| Expo | Development builds and production builds (not Expo Go) |
-| React | 19 with face detector 1.9 / 1.10, or 18 with face detector 1.8.x |
-| react-native-vision-camera | 4.x |
-| react-native-vision-camera-face-detector | 1.8 to 1.10 |
-| Platforms | Android API 26 and later (required by the face detector); iOS as supported by your React Native version |
+| React | 19 and later (VisionCamera 5's `<Camera>` takes its `ref` the React 19 way) |
+| React Native | 0.78 and later. Verified on 0.81 / Expo SDK 54 with the New Architecture |
+| Expo | Development builds and production builds (not Expo Go). No config plugin needed |
+| react-native-vision-camera | 5.0.10 or later (v5) |
+| react-native-vision-camera-face-detector | 2.x |
+| react-native-nitro-modules | 0.37.2 or later |
+| react-native-nitro-image | 0.15 or later |
+| Android | The default Expo minimum SDK (24) works |
+| iOS | Deployment target 15.5 or later (the face detector's ML Kit dependency) |
 
-VisionCamera 5 changed its camera and frame-processor APIs; support for it is planned as a separate adapter.
+The package targets VisionCamera 5, the maintained line. VisionCamera 4 is not supported.
 
-**Status of 0.1.0.** The engine, the session logic and this component are covered by an automated suite of more than 170 tests that drives whole flows with simulated faces, and the package is built against React Native 0.81, VisionCamera 4.7 and face detector 1.9. It has not yet been through a device matrix. Please report what you see on your devices.
+**Status of 1.0.0.** The engine, the session logic and this component are covered by an automated suite of more than 220 tests that drives whole flows with simulated faces.
+
+On a physical Android phone (OnePlus, Android 16) the example app was built and run on this stack: the camera starts, faces are detected at about 17 frames per second, a whole liveness flow (smile, turn right, turn left, final photo) completed, the photo is saved and displays upright, and left and right matched the instructions.
+
+iOS has not been run on a device by us. Left and right on iOS follow from the libraries' source code, and `invertYaw` exists in case it is reversed there. It has not been through a device matrix. Please report what you see on your devices.
 
 ## Troubleshooting
 
-**"Turn left" completes when I turn right.** Pass `invertYaw`. Left and right are confirmed on Android with a production app; on iOS they are derived from how VisionCamera and the detector mirror front-camera frames and have not been checked on a device yet. Please open an issue if you needed the switch.
-
-**The photo is never taken ("We could not take your photo").** You are on React 18 with face detector 1.9 or later, which hands the camera `ref` over in a way only React 19 supports. Use face detector 1.8.x, or move to React 19.
+**"Turn left" completes when I turn right.** Pass `invertYaw`. Left and right matched the instructions on the Android phone we ran it on. On iOS they follow from the libraries' source code and have not been checked on a device. Please open an issue if you needed the switch.
 
 **Black preview on Android.** Check that no other screen is still holding the camera. Pass `active={isFocused}` from `useIsFocused()` so the scanner releases it when the screen is not focused.
 
-**"Regular javascript function cannot be shared".** The worklets Babel plugin is missing or the Metro cache is stale. Add `react-native-worklets-core/plugin` and restart with `--clear`.
-
-**Android build fails with "minSdkVersion 24 cannot be smaller than version 26".** The face detector needs Android API 26. See [Install](#install).
+**The iOS build fails because of the deployment target.** The face detector's ML Kit dependency needs iOS 15.5 or later. See [Install](#install).
 
 **The light check is in the way.** It only holds the flow for six seconds before carrying on. To change that, pass `lightCheck={false}`, `timing={{ lightPatienceMs: 2000 }}` or `thresholds={{ minBrightness: 0.12 }}`.
 
 ## FAQ
 
 **How do I add liveness detection to a React Native app?**
-Install this package with VisionCamera and the face detector, then render `<FaceScanner mode="liveness" onComplete={…} />`. See [Quick start](#quick-start).
+Install this package with VisionCamera 5 and the face detector, then render `<FaceScanner mode="liveness" onComplete={…} />`. See [Quick start](#quick-start).
 
 **Does it work with Expo?**
 Yes, in a development build or a production build. Not in Expo Go.

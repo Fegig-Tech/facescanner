@@ -8,7 +8,16 @@ import {
   resolveStrings,
   stepCounterText,
 } from '../core/strings';
-import type { FaceObservation, LivenessConfig, ScanEvent, ScanFailure, ScanResult } from '../core/types';
+import type {
+  FaceObservation,
+  ScanSnapshot,
+  LiveReading,
+  LivenessAction,
+  LivenessConfig,
+  ScanEvent,
+  ScanFailure,
+  ScanResult,
+} from '../core/types';
 import { type MediaPipeDetectorOptions, type WebFaceDetector, createMediaPipeDetector } from './mediapipe';
 
 /** A photo held in memory. Revoke `url` when you are done with it. */
@@ -66,6 +75,18 @@ export interface WebScannerOptions extends LivenessConfig {
    * when it is too dark or washed out. Default true.
    */
   lightCheck?: boolean;
+  /**
+   * Show the coach: a small face under the oval that mirrors the user's head,
+   * eyes and smile, with arrows for the way to turn. Default true.
+   */
+  showCoach?: boolean;
+  /**
+   * Decorative motion: the ring's swell and breathing, the ripple, the shutter
+   * flash, the text lift and drifting arrows. Default true. The ring still
+   * follows the head and the coach still mirrors when this is false, and the
+   * same applies when the visitor's system asks for reduced motion.
+   */
+  animations?: boolean;
 }
 
 export interface WebFaceScanner {
@@ -91,10 +112,12 @@ const CSS = `
 .fgs-root *{box-sizing:border-box}
 .fgs-stage{position:relative;width:min(280px,62vw,calc(40vh / var(--fgs-aspect,1.3)));aspect-ratio:1/var(--fgs-aspect,1.3);margin:30px 14px 22px}
 .fgs-video{width:100%;height:100%;border-radius:50%;object-fit:cover;background:#000;transform:scaleX(-1)}
-.fgs-ring{position:absolute;inset:-6%;width:112%;height:112%;pointer-events:none}
+.fgs-ringbox{position:absolute;inset:-6%;width:112%;height:112%;pointer-events:none}
+.fgs-ring{display:block;width:100%;height:100%}
 .fgs-ring path{fill:none;stroke-width:1.8}
 .fgs-track{stroke:var(--fgs-track)}
 .fgs-progress{stroke:var(--fgs-accent);stroke-linecap:round;transition:stroke-dashoffset .4s ease-out,stroke .2s}
+.fgs-root[data-follow=true] .fgs-progress{transition:stroke-dashoffset .16s linear,stroke .2s}
 .fgs-root[data-phase=success] .fgs-progress{stroke:var(--fgs-success)}
 .fgs-root[data-phase=failed] .fgs-progress{stroke:var(--fgs-danger)}
 .fgs-title{margin:12px 0 0;min-height:28px;font-size:22px;line-height:28px;font-weight:700;text-align:center}
@@ -112,7 +135,54 @@ const CSS = `
 .fgs-secondary{margin-top:14px;padding:6px 10px;border:0;background:none;color:var(--fgs-muted);font:500 15px var(--fgs-font);cursor:pointer}
 .fgs-close{position:absolute;top:12px;left:16px;width:36px;height:36px;border:0;background:none;color:var(--fgs-text);font-size:20px;line-height:1;cursor:pointer}
 .fgs-primary:focus-visible,.fgs-secondary:focus-visible,.fgs-close:focus-visible{outline:2px solid var(--fgs-accent);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){.fgs-progress,.fgs-step{transition:none}}
+.fgs-flash{position:absolute;inset:0;border-radius:50%;background:#fff;opacity:0;pointer-events:none}
+.fgs-ripple{position:absolute;inset:0;border:3px solid var(--fgs-success);border-radius:50%;opacity:0;pointer-events:none}
+.fgs-check{position:absolute;left:50%;top:50%;width:34%;aspect-ratio:1;margin:-17% 0 0 -17%;display:flex;align-items:center;justify-content:center;border-radius:50%;background:var(--fgs-success);pointer-events:none}
+.fgs-check[hidden]{display:none}
+.fgs-check i{display:block;width:26%;height:46%;margin-top:-8%;border:solid var(--fgs-on-accent);border-width:0 3px 3px 0;transform:rotate(45deg)}
+.fgs-coach{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;column-gap:10px;width:100%;max-width:200px;margin-top:-8px}
+.fgs-coach-side{display:flex;align-items:center;min-width:28px}
+.fgs-coach-side:first-child{justify-content:flex-end}
+.fgs-coach-mid{display:flex;flex-direction:column;align-items:center}
+.fgs-coach-edge{display:flex;align-items:center;justify-content:center;height:16px}
+.fgs-coach-face{display:block;width:40px;height:47.2px;color:var(--fgs-muted);transition:color .2s}
+.fgs-coach-face[data-tone=accent]{color:var(--fgs-accent)}
+.fgs-coach-face[data-tone=success]{color:var(--fgs-success)}
+.fgs-coach-face *{transform-box:fill-box;transform-origin:center}
+.fgs-coach-face .fgs-mouth{transform-origin:50% 0}
+.fgs-hint{display:flex;align-items:center;justify-content:center;color:var(--fgs-accent);opacity:.9}
+.fgs-hint[hidden]{display:none}
+.fgs-hint[data-dir=up],.fgs-hint[data-dir=down]{flex-direction:column}
+.fgs-hint[data-dir=left]{--dx:-7px;--dy:0px}
+.fgs-hint[data-dir=right]{--dx:7px;--dy:0px}
+.fgs-hint[data-dir=up]{--dx:0px;--dy:-7px}
+.fgs-hint[data-dir=down]{--dx:0px;--dy:7px}
+.fgs-hint svg{display:block;width:9px;height:14px}
+.fgs-hint[data-dir=right] svg{transform:rotate(180deg)}
+.fgs-hint[data-dir=up] svg{transform:rotate(90deg)}
+.fgs-hint[data-dir=down] svg{transform:rotate(270deg)}
+.fgs-hint[data-dir=left] svg+svg,.fgs-hint[data-dir=right] svg+svg{margin-left:-4px}
+.fgs-hint[data-dir=up] svg+svg,.fgs-hint[data-dir=down] svg+svg{margin-top:-4px}
+.fgs-hint path{fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.fgs-root:not([data-still=true]) .fgs-hint{animation:fgs-drift 1.1s cubic-bezier(.25,.46,.45,.94) infinite}
+.fgs-root:not([data-still=true]) .fgs-ringbox[data-breathing=true]{animation:fgs-breathe 1.9s ease-in-out infinite}
+.fgs-ring.fgs-pop{animation:fgs-pop .45s ease-out}
+.fgs-ripple.fgs-go{animation:fgs-ripple .56s cubic-bezier(.22,1,.36,1)}
+.fgs-flash.fgs-go{animation:fgs-flash .36s linear}
+.fgs-lift{animation:fgs-lift .22s cubic-bezier(.22,1,.36,1)}
+.fgs-root:not([data-still=true]) .fgs-check:not([hidden]){animation:fgs-badge .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes fgs-drift{0%{opacity:0;transform:translate(0,0)}25%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+@keyframes fgs-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}
+@keyframes fgs-pop{0%{transform:scale(1)}30%{transform:scale(1.05)}65%{transform:scale(.99)}100%{transform:scale(1)}}
+@keyframes fgs-ripple{0%{opacity:0;transform:scale(1)}15%{opacity:.75}100%{opacity:0;transform:scale(1.16)}}
+@keyframes fgs-flash{0%{opacity:0}17%{opacity:.65}100%{opacity:0}}
+@keyframes fgs-lift{0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:none}}
+@keyframes fgs-badge{0%{opacity:0;transform:scale(0)}40%{opacity:1}100%{opacity:1;transform:scale(1)}}
+@media (max-height:520px){.fgs-coach{display:none}}
+@media (prefers-reduced-motion:reduce){
+.fgs-progress,.fgs-step,.fgs-coach-face{transition:none}
+.fgs-hint,.fgs-ringbox,.fgs-ring,.fgs-ripple,.fgs-flash,.fgs-lift,.fgs-check{animation:none!important}
+}
 `;
 
 const THEME_VARIABLES: Record<keyof WebTheme, string> = {
@@ -127,6 +197,197 @@ const THEME_VARIABLES: Record<keyof WebTheme, string> = {
   fontFamily: '--fgs-font',
 };
 
+function clamp(value: number, min: number, max: number): number {
+  return value >= min ? Math.min(max, value) : min;
+}
+
+/** How the coach face is posed. Turn and tilt run -1..1, eyes, mouth and presence 0..1. */
+export interface CoachPose {
+  /** -1 the features sit fully to the left of the screen, 1 fully to the right. */
+  turn: number;
+  /** -1 fully up, 1 fully down. */
+  tilt: number;
+  /** 0 eyes shut, 1 wide open. */
+  eyes: number;
+  /** 0 a resting mouth, 1 a full smile. */
+  mouth: number;
+  /** 0 nobody in view, 1 a face in view. */
+  presence: number;
+}
+
+export const COACH_REST: CoachPose = { turn: 0, tilt: 0, eyes: 0.12, mouth: 0, presence: 0 };
+
+/** What the coach should look like for a reading: the user's own pose, or at rest when nobody is in view. */
+export function coachTarget(live: LiveReading): CoachPose {
+  if (!live.face) return COACH_REST;
+  return {
+    // The preview is a mirror: the user's own left is the left of the screen.
+    turn: clamp(-live.yaw / 28, -1, 1),
+    tilt: clamp(-live.pitch / 22, -1, 1),
+    eyes: clamp((live.eyesOpen - 0.15) / 0.55, 0.12, 1),
+    mouth: clamp((live.smile - 0.2) / 0.6, 0, 1),
+    presence: 1,
+  };
+}
+
+/** Moves `shown` a fraction of the way to `target`: quick enough to feel instant, slow enough not to jitter. */
+export function easeCoach(shown: CoachPose, target: CoachPose, follow = 0.5): CoachPose {
+  const next = { ...shown };
+  for (const key of Object.keys(next) as Array<keyof CoachPose>) {
+    const value = shown[key] + (target[key] - shown[key]) * follow;
+    // Stop creeping once the change can no longer be seen.
+    if (Math.abs(value - shown[key]) >= 0.004) next[key] = value;
+  }
+  return next;
+}
+
+/**
+ * How full the ring is: the finished steps plus the share of the current one
+ * the user has carried out so far. Outside a challenge only finished steps count.
+ */
+export function ringFill(input: {
+  done: boolean;
+  status: string;
+  progress: number;
+  stepCount: number;
+  finalCapture: boolean;
+  actionProgress: number;
+}): number {
+  if (input.done) return 1;
+  if (input.status === 'challenge') {
+    const parts = input.stepCount + (input.finalCapture ? 1 : 0);
+    if (parts > 0) return clamp(input.progress + input.actionProgress / parts, 0, 1);
+  }
+  return input.progress;
+}
+
+export type HintDirection = 'left' | 'right' | 'up' | 'down';
+
+/** Which way the head should go for an action, as seen on screen, or null for expressions. */
+export function hintDirection(action: LivenessAction | null): HintDirection | null {
+  switch (action) {
+    // The preview is a mirror: the user's own left is the left of the screen.
+    case 'turn_left':
+      return 'left';
+    case 'turn_right':
+      return 'right';
+    case 'look_up':
+      return 'up';
+    case 'look_down':
+    case 'nod':
+      return 'down';
+    default:
+      return null;
+  }
+}
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgNode<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attributes: Record<string, string>,
+  parent?: Element,
+): SVGElementTagNameMap[K] {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (parent) parent.appendChild(node);
+  return node;
+}
+
+/** One chevron pointing left; CSS turns it. */
+function chevron(parent: Element): void {
+  const svg = svgNode('svg', { viewBox: '0 0 9 14', 'aria-hidden': 'true' }, parent);
+  svgNode('path', { d: 'M7 2 L2 7 L7 12' }, svg);
+}
+
+/**
+ * The coach and its four possible direction hints. Everything that moves is
+ * a transform or opacity on a node made once here, so a frame costs no layout.
+ */
+function buildCoach() {
+  const node = el('div', 'fgs-coach');
+  node.setAttribute('aria-hidden', 'true');
+  const left = el('div', 'fgs-coach-side', node);
+  const mid = el('div', 'fgs-coach-mid', node);
+  const right = el('div', 'fgs-coach-side', node);
+  const above = el('div', 'fgs-coach-edge', mid);
+  const hint = (dir: HintDirection, parent: Element) => {
+    const holder = el('span', 'fgs-hint', parent);
+    holder.dataset.dir = dir;
+    holder.hidden = true;
+    chevron(holder);
+    chevron(holder);
+    return holder;
+  };
+  const below = el('div', 'fgs-coach-edge', mid);
+  const hints: Record<HintDirection, HTMLElement> = {
+    left: hint('left', left),
+    up: hint('up', above),
+    right: hint('right', right),
+    down: hint('down', below),
+  };
+
+  const face = svgNode('svg', { viewBox: '0 0 40 47.2', class: 'fgs-coach-face', 'aria-hidden': 'true' });
+  mid.insertBefore(face, below);
+  const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' };
+  // The head narrows a little as it turns, the way a turning head does.
+  const head = svgNode('ellipse', { cx: '20', cy: '23.6', rx: '18.8', ry: '22.4', ...stroke }, face);
+  const features = svgNode('g', {}, face);
+  const eyeL = svgNode('circle', { cx: '13', cy: '19', r: '2.6', fill: 'currentColor' }, features);
+  const eyeR = svgNode('circle', { cx: '27', cy: '19', r: '2.6', fill: 'currentColor' }, features);
+  // The lower half of an arc: squashed it is a resting mouth, at full height a smile.
+  const mouth = svgNode(
+    'path',
+    { d: 'M12.8 29 Q20 43 27.2 29', class: 'fgs-mouth', 'vector-effect': 'non-scaling-stroke', ...stroke },
+    features,
+  );
+
+  const SHIFT = 40 * 0.13;
+  let shown: CoachPose = { ...COACH_REST };
+  let drawn = '';
+  const apply = (pose: CoachPose): void => {
+    // Redrawing only when something changed keeps idle frames free.
+    const key = `${pose.turn}|${pose.tilt}|${pose.eyes}|${pose.mouth}|${pose.presence}`;
+    if (key === drawn) return;
+    drawn = key;
+    head.style.transform = `scaleX(${1 - 0.08 * Math.abs(pose.turn)})`;
+    features.style.transform = `translate(${pose.turn * SHIFT}px,${pose.tilt * SHIFT}px)`;
+    eyeL.style.transform = `scaleY(${pose.eyes})`;
+    eyeR.style.transform = `scaleY(${pose.eyes})`;
+    mouth.style.transform = `scaleY(${0.3 + 0.7 * pose.mouth})`;
+    face.style.opacity = String(0.35 + 0.65 * pose.presence);
+  };
+  apply(shown);
+
+  return {
+    node,
+    /** Ease one step towards the user's pose. */
+    follow(live: LiveReading): void {
+      shown = easeCoach(shown, coachTarget(live));
+      apply(shown);
+    },
+    /** Jump back to rest, for when no scan is running. */
+    rest(): void {
+      shown = { ...COACH_REST };
+      apply(shown);
+    },
+    tone(tone: 'muted' | 'accent' | 'success'): void {
+      face.dataset.tone = tone;
+    },
+    hint(direction: HintDirection | null): void {
+      for (const name of Object.keys(hints) as HintDirection[]) hints[name].hidden = name !== direction;
+    },
+  };
+}
+
+/** Plays a one-shot CSS animation again, even if it is still running. */
+function replay(node: Element, className: string): void {
+  node.classList.remove(className);
+  // Reading a layout property makes the browser notice the class was gone.
+  void (node as HTMLElement).offsetWidth;
+  node.classList.add(className);
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, parent?: Element): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   node.className = className;
@@ -137,6 +398,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, pa
 function pickConfig(options: WebScannerOptions): LivenessConfig {
   const config: LivenessConfig = {};
   if (options.mode !== undefined) config.mode = options.mode;
+  if (options.sequence !== undefined) config.sequence = options.sequence;
   if (options.actions !== undefined) config.actions = options.actions;
   if (options.actionCount !== undefined) config.actionCount = options.actionCount;
   if (options.randomize !== undefined) config.randomize = options.randomize;
@@ -180,6 +442,8 @@ export function mountFaceScanner(container: HTMLElement, options: WebScannerOpti
   const strings = resolveStrings(options.strings);
   const allowRetry = options.allowRetry ?? true;
   const showSteps = options.showSteps ?? true;
+  const showCoach = options.showCoach ?? true;
+  const decorative = options.animations ?? true;
   const config = pickConfig(options);
   /** Height / width of the oval. */
   const aspect = resolveConfig(config).previewAspect;
@@ -193,6 +457,7 @@ export function mountFaceScanner(container: HTMLElement, options: WebScannerOpti
 
   const root = el('div', 'fgs-root', container);
   root.style.setProperty('--fgs-aspect', String(aspect));
+  if (!decorative) root.dataset.still = 'true';
   if (options.theme) {
     for (const key of Object.keys(options.theme) as Array<keyof WebTheme>) {
       const value = options.theme[key];
@@ -207,7 +472,9 @@ export function mountFaceScanner(container: HTMLElement, options: WebScannerOpti
   video.playsInline = true;
   video.setAttribute('playsinline', '');
 
-  const svgNs = 'http://www.w3.org/2000/svg';
+  const svgNs = SVG_NS;
+  // The box breathes and the ring inside it swells, so the two do not fight over one transform.
+  const ringBox = el('div', 'fgs-ringbox', stage);
   const ring = document.createElementNS(svgNs, 'svg');
   ring.setAttribute('class', 'fgs-ring');
   ring.setAttribute('viewBox', `0 0 100 ${100 * aspect}`);
@@ -233,7 +500,17 @@ export function mountFaceScanner(container: HTMLElement, options: WebScannerOpti
   arc('fgs-track');
   const progress = arc('fgs-progress');
   progress.setAttribute('stroke-dasharray', '100');
-  stage.appendChild(ring);
+  ringBox.appendChild(ring);
+
+  const flash = el('div', 'fgs-flash', stage);
+  const ripple = el('div', 'fgs-ripple', stage);
+  const check = el('div', 'fgs-check', stage);
+  check.hidden = true;
+  check.setAttribute('aria-hidden', 'true');
+  el('i', '', check);
+
+  const coach = buildCoach();
+  if (showCoach) root.appendChild(coach.node);
 
   const title = el('p', 'fgs-title', root);
   title.setAttribute('role', 'status');
@@ -303,8 +580,39 @@ export function mountFaceScanner(container: HTMLElement, options: WebScannerOpti
     verify: options.verify,
     onComplete: options.onComplete,
     onFailure: options.onFailure,
-    onEvent: options.onEvent,
+    onEvent: (event) => {
+      if (event.type === 'capture_requested' && decorative) replay(flash, 'fgs-go');
+      options.onEvent?.(event);
+    },
   });
+
+  const cheered = { steps: 0, done: false };
+
+  /** Swell the ring and send a ripple out of the oval. */
+  function cheer(): void {
+    if (!decorative) return;
+    replay(ring, 'fgs-pop');
+    replay(ripple, 'fgs-go');
+  }
+
+  /**
+   * Draw the ring. During a challenge it also counts the share of the current
+   * step the user has done so far, so it fills as the head moves; the short
+   * transition then smooths the gaps between frames.
+   */
+  function updateRing(snapshot: ScanSnapshot, done: boolean): void {
+    const following = !done && snapshot.status === 'challenge';
+    const value = ringFill({
+      done,
+      status: snapshot.status,
+      progress: snapshot.progress,
+      stepCount: snapshot.stepCount,
+      finalCapture: session.engine.config.finalCapture,
+      actionProgress: following ? session.engine.getLive().actionProgress : 0,
+    });
+    root.dataset.follow = String(following);
+    progress.setAttribute('stroke-dashoffset', String(100 * (1 - value)));
+  }
 
   function render(): void {
     if (destroyed) return;
@@ -315,16 +623,34 @@ export function mountFaceScanner(container: HTMLElement, options: WebScannerOpti
 
     root.dataset.phase = phase;
     root.dataset.positive = String(done || (phase === 'scanning' && snapshot.guidance === 'action_passed'));
-    title.textContent =
+    const heading =
       phase === 'verifying' ? strings.verifying : done ? strings.guidance.completed : guidanceText(snapshot, strings);
+    if (heading !== title.textContent) {
+      title.textContent = heading;
+      // New guidance fades and lifts into place so it reads as new.
+      if (decorative) replay(title, 'fgs-lift');
+    }
     subtitle.textContent =
       inAction && snapshot.stepCount > 1
         ? stepCounterText(Math.min(snapshot.completedSteps + 1, snapshot.stepCount), snapshot.stepCount, strings)
         : '';
 
-    const value = done ? 1 : snapshot.progress;
-    progress.setAttribute('stroke-dashoffset', String(100 * (1 - value)));
-    ring.setAttribute('aria-valuenow', String(Math.round(value * 100)));
+    // Assistive technology hears finished steps only, not the head-following fill.
+    ring.setAttribute('aria-valuenow', String(Math.round((done ? 1 : snapshot.progress) * 100)));
+    updateRing(snapshot, done);
+
+    const asking = phase === 'scanning' && snapshot.status === 'challenge' && snapshot.guidance !== 'action_passed';
+    const positive = done || (phase === 'scanning' && snapshot.guidance === 'action_passed');
+    coach.tone(positive ? 'success' : asking ? 'accent' : 'muted');
+    coach.hint(asking ? hintDirection(snapshot.action) : null);
+    if (phase !== 'scanning') coach.rest();
+    check.hidden = !done;
+    ringBox.dataset.breathing = String(phase === 'scanning' && !overlay && !snapshot.faceDetected);
+
+    // One cheer per step passed, and one more for the scan as a whole.
+    if (snapshot.completedSteps > cheered.steps || (done && !cheered.done)) cheer();
+    cheered.steps = snapshot.completedSteps;
+    cheered.done = done;
 
     const wanted = showSteps && snapshot.stepCount > 1 ? snapshot.stepCount : 0;
     while (steps.children.length > wanted) steps.lastElementChild?.remove();
@@ -381,6 +707,9 @@ export function mountFaceScanner(container: HTMLElement, options: WebScannerOpti
         const faces = detector.detect(video, performance.now());
         measureLight(faces);
         session.feed(faces, video.videoHeight / video.videoWidth);
+        // The snapshot only changes when something is decided; these follow every frame.
+        coach.follow(session.engine.getLive());
+        updateRing(session.engine.getSnapshot(), false);
       } catch (error) {
         reportDetectError(error);
       }

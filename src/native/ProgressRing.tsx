@@ -13,6 +13,12 @@ export interface ProgressRingProps {
   trackColor: string;
   /** Milliseconds for a change in progress to animate. 0 jumps. */
   duration?: number;
+  /**
+   * Drive the ring yourself with an animated value (0..1) instead of letting it
+   * animate towards `progress`. `progress` is then only what is announced to
+   * screen readers. The scanner uses this to make the ring follow the head.
+   */
+  animated?: Animated.Value;
 }
 
 /**
@@ -34,6 +40,7 @@ export function ProgressRing({
   color,
   trackColor,
   duration = 400,
+  animated,
 }: ProgressRingProps) {
   const diameter = Math.max(2, Math.round(size / 2) * 2);
   const half = diameter / 2;
@@ -41,8 +48,10 @@ export function ProgressRing({
   const height = diameter * stretch;
   const target = Math.min(1, Math.max(0, Number.isFinite(progress) ? progress : 0));
 
-  const value = useRef(new Animated.Value(target)).current;
+  const own = useRef(new Animated.Value(target)).current;
+  const value = animated ?? own;
   useEffect(() => {
+    if (animated) return;
     if (duration <= 0) {
       value.setValue(target);
       return;
@@ -55,10 +64,18 @@ export function ProgressRing({
     });
     animation.start();
     return () => animation.stop();
-  }, [duration, target, value]);
+  }, [animated, duration, target, value]);
 
-  const firstHalf = value.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '180deg', '180deg'] });
-  const secondHalf = value.interpolate({ inputRange: [0, 0.5, 1], outputRange: ['0deg', '0deg', '180deg'] });
+  const firstHalf = value.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '180deg', '180deg'],
+    extrapolate: 'clamp',
+  });
+  const secondHalf = value.interpolate({
+    inputRange: [0, 0.5, 1],
+    outputRange: ['0deg', '0deg', '180deg'],
+    extrapolate: 'clamp',
+  });
 
   const circle = { width: diameter, height: diameter, borderRadius: half, borderWidth: thickness } as const;
   const spinner = { position: 'absolute', top: 0, width: diameter, height: diameter } as const;

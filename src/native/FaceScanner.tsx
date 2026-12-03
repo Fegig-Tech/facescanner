@@ -12,7 +12,9 @@ import {
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  Animated,
   AppState,
+  Easing,
   Linking,
   Platform,
   Pressable,
@@ -25,13 +27,18 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
-  type CameraPermissionStatus,
-  type CameraProps,
-  type Frame,
-  Camera as VisionCamera,
-  useCameraDevice,
+  Camera,
+  type CameraDevice,
+  type CameraRef,
+  type CameraViewProps,
+  CommonResolutions,
+  type PermissionStatus,
+  VisionCamera,
+  addOnCameraDevicesChangedListener,
+  getDefaultCameraDevice,
+  usePhotoOutput,
 } from 'react-native-vision-camera';
-import { Camera, type Face } from 'react-native-vision-camera-face-detector';
+import { type Face, createFaceDetectorOutput } from 'react-native-vision-camera-face-detector';
 import {
   type ScannerStringOverrides,
   guidanceText,
@@ -45,10 +52,22 @@ import type {
   ScanFailure,
   ScanResult,
 } from '../core/types';
-import { lumaBrightness } from '../core/light';
+import { exposureBrightness, pixelBrightness } from '../core/light';
 import { useScanSession } from '../react/useScanSession';
 import { ProgressRing } from './ProgressRing';
-import { defaultYawSign, detectionOptions, fromMLKitFace } from './mlkit';
+import {
+  Appear,
+  CheckBadge,
+  DirectionHint,
+  FaceCoach,
+  Flash,
+  Pop,
+  Ripple,
+  hintDirection,
+  useCoach,
+  useReducedMotion,
+} from './motion';
+import { defaultYawSign, detectionOptions, fromMLKitFace, viewProjection } from './mlkit';
 import { type FaceScannerTheme, resolveTheme } from './theme';
 
 /** A photo written to the device's temporary directory. */
@@ -57,9 +76,17 @@ export interface NativePhoto {
   path: string;
   /** The same file as a `file://` URI, ready for `<Image>` or an upload. */
   uri: string;
+  /** Size of the upright picture in pixels, as an image viewer shows it. */
   width: number;
   height: number;
+  /** True when the picture is flipped left to right, the way the preview shows it. */
   isMirrored: boolean;
+  /**
+   * How the pixels are stored in the file: 'up' when they are already upright,
+   * 'left', 'right' or 'down' when the file relies on its EXIF orientation tag,
+   * as camera photos usually do. Image views and most image libraries apply the
+   * tag for you.
+   */
   orientation: string;
 }
 
@@ -90,12 +117,25 @@ export interface FaceScannerProps extends LivenessConfig {
   /** Width of the oval in points. Its height follows `previewAspect` (1.3 by default). Default fits the screen. */
   previewSize?: number;
   /**
-   * Measure scene brightness from the camera frames and ask the user to find
-   * better light when it is too dark or washed out. Default true.
+   * Measure how much light there is and ask the user to find better light when
+   * it is too dark or washed out. Default true. The level comes from the
+   * camera's own exposure read-out where the camera reports it, and otherwise
+   * from a tiny copy of the preview.
    */
   lightCheck?: boolean;
   /** Show the row of step markers. Default true. */
   showSteps?: boolean;
+  /**
+   * Show the coach: a small face under the oval that mirrors the user's head,
+   * blinks and smiles with them, and points the way for each action. Default true.
+   */
+  showCoach?: boolean;
+  /**
+   * Decorative movement: the ring swelling when a step passes, ripples, the
+   * shutter flash, text sliding in. Default true. It is also left out when the
+   * user has asked the system to reduce motion. The ring still shows progress.
+   */
+  animations?: boolean;
   /** Offer "Try again" on the failure screen. Default true. */
   allowRetry?: boolean;
   /** Swap left and right. Use when "turn left" completes on a right turn on your device. */
@@ -104,13 +144,18 @@ export interface FaceScannerProps extends LivenessConfig {
   performanceMode?: 'fast' | 'accurate';
   /** Play the system shutter sound when a photo is taken. Default false. */
   shutterSound?: boolean;
+  /** Size the photos aim for, in pixels. Default 1440 x 1920, plenty for face matching and quick to upload. */
+  photoResolution?: { width: number; height: number };
+  /** JPEG quality of the photos, 0 to 1. Default 0.9. */
+  photoQuality?: number;
   /**
-   * Extra props for the underlying VisionCamera, e.g. `format` or
-   * `photoQualityBalance`. Props the scanner's geometry and left/right logic
-   * depend on (`isMirrored`, `resizeMode`, `pixelFormat`, `frameProcessor`,
-   * and the ones it sets itself) are ignored.
+   * Extra props for the underlying VisionCamera `<Camera>`, e.g. `constraints`.
+   * The ones the scanner sets itself are ignored: `device`, `outputs`,
+   * `mirrorMode`, `resizeMode`, `isActive`, `ref`, `style` and `onError` (use the
+   * scanner's own `onError`). Only ask for features the front camera has: a
+   * feature it lacks is reported as a camera error.
    */
-  cameraProps?: Partial<CameraProps>;
+  cameraProps?: Partial<CameraViewProps>;
   /**
    * Called with photos that were taken but will not be in the result (the run
    * they belonged to was thrown away). They are files in the temporary
@@ -122,8 +167,77 @@ export interface FaceScannerProps extends LivenessConfig {
 
 const RING_GAP = 8;
 const RING_THICKNESS = 5;
-/** How often brightness is sampled. Reading a frame's pixels is a copy, so not every frame. */
+const COACH_SIZE = 40;
+/** Screens shorter than this have no room for the coach. */
+const COACH_MIN_HEIGHT = 620;
+/** How often the light level is read from the camera. */
 const LIGHT_INTERVAL_MS = 700;
+/** Exposure readings the camera may fail to give in a row before it is no longer asked. */
+const LIGHT_MISSES_ALLOWED = 4;
+/** How often the preview is sampled when that is how light is measured. Slower: it copies pixels. */
+const SNAPSHOT_INTERVAL_MS = 1200;
+/** Snapshots that may fail in a row before no more are taken. */
+const SNAPSHOT_MISSES_ALLOWED = 2;
+/** The snapshot is shrunk to at most this many pixels on its longer side before it is read. */
+const SNAPSHOT_SIZE = 32;
+
+/**
+ * How the light level is measured. Cameras that report their exposure are
+ * simply asked. For the ones that do not (many Android front cameras) a tiny
+ * copy of the preview is read instead. Each way is dropped once it has failed
+ * a few times in a row; with both gone the scan runs without the check.
+ */
+interface LightMeter {
+  /** When the camera was last asked, and when the preview was last copied. */
+  at: number;
+  snapshotAt: number;
+  exposureMisses: number;
+  snapshotMisses: number;
+  exposureOff: boolean;
+  snapshotOff: boolean;
+  /** A snapshot is being read. */
+  busy: boolean;
+  aperture: number;
+}
+const newLightMeter = (aperture = 2): LightMeter => ({
+  at: 0,
+  snapshotAt: 0,
+  exposureMisses: 0,
+  snapshotMisses: 0,
+  exposureOff: false,
+  snapshotOff: false,
+  busy: false,
+  aperture,
+});
+
+/** Mean brightness (0..1) of what the preview is showing, or null when it cannot be read. */
+async function snapshotBrightness(camera: CameraRef): Promise<number | null> {
+  const snapshot = await camera.takeSnapshot();
+  let small: typeof snapshot | undefined;
+  try {
+    const { width, height } = snapshot;
+    if (!(width > 0) || !(height > 0)) return null;
+    const scale = SNAPSHOT_SIZE / Math.max(width, height);
+    if (scale < 1) {
+      small = await snapshot.resizeAsync(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
+    }
+    const pixels = await (small ?? snapshot).toRawPixelDataAsync();
+    return pixelBrightness(new Uint8Array(pixels.buffer), pixels.pixelFormat);
+  } finally {
+    // These hold native memory; do not leave them to the garbage collector.
+    try {
+      small?.dispose();
+    } catch {
+      // Already released.
+    }
+    try {
+      snapshot.dispose();
+    } catch {
+      // Already released.
+    }
+  }
+}
+const DEFAULT_PHOTO_RESOLUTION = CommonResolutions.FHD_4_3;
 /** A system prompt that resolves faster than this was never shown: access is blocked in settings. */
 const INSTANT_DENIAL_MS = 350;
 
@@ -139,6 +253,7 @@ function even(value: number): number {
 function pickConfig(props: FaceScannerProps): LivenessConfig {
   const config: LivenessConfig = {};
   if (props.mode !== undefined) config.mode = props.mode;
+  if (props.sequence !== undefined) config.sequence = props.sequence;
   if (props.actions !== undefined) config.actions = props.actions;
   if (props.actionCount !== undefined) config.actionCount = props.actionCount;
   if (props.randomize !== undefined) config.randomize = props.randomize;
@@ -156,17 +271,35 @@ function pickConfig(props: FaceScannerProps): LivenessConfig {
 }
 
 /** Camera permission that re-checks when the user comes back from the settings app. */
-function useCameraAccess(): { status: CameraPermissionStatus; request: () => Promise<void> } {
-  const [status, setStatus] = useState<CameraPermissionStatus>(() => VisionCamera.getCameraPermissionStatus());
+function useCameraAccess(): { status: PermissionStatus; asking: boolean; request: () => Promise<void> } {
+  const [status, setStatus] = useState<PermissionStatus>(() => VisionCamera.cameraPermissionStatus);
+  // True while the system is being asked. The scanner asks as soon as it opens,
+  // so this starts true whenever there is something to ask for.
+  const [asking, setAsking] = useState(status !== 'authorized' && status !== 'restricted');
   const askedOnMount = useRef(false);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
 
   /** Called from the "Allow camera" button. */
   const request = useCallback(async () => {
     const startedAt = Date.now();
-    const answer = await VisionCamera.requestCameraPermission();
+    setAsking(true);
+    try {
+      await VisionCamera.requestCameraPermission();
+    } catch {
+      // The status read below says what happened.
+    }
+    if (!mounted.current) return;
+    const answer = VisionCamera.cameraPermissionStatus;
     setStatus(answer);
+    setAsking(false);
     // The system prompt never appeared, so access can only be changed in settings.
-    if (answer !== 'granted' && Date.now() - startedAt < INSTANT_DENIAL_MS) {
+    if (answer !== 'authorized' && Date.now() - startedAt < INSTANT_DENIAL_MS) {
       await Linking.openSettings();
     }
   }, []);
@@ -175,18 +308,55 @@ function useCameraAccess(): { status: CameraPermissionStatus; request: () => Pro
   useEffect(() => {
     if (askedOnMount.current) return;
     askedOnMount.current = true;
-    if (status === 'granted' || status === 'restricted') return;
-    VisionCamera.requestCameraPermission().then(setStatus, () => undefined);
+    if (status === 'authorized' || status === 'restricted') return;
+    const settle = () => {
+      if (!mounted.current) return;
+      setStatus(VisionCamera.cameraPermissionStatus);
+      setAsking(false);
+    };
+    VisionCamera.requestCameraPermission().then(settle, settle);
   }, [status]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') setStatus(VisionCamera.getCameraPermissionStatus());
+      if (next === 'active') setStatus(VisionCamera.cameraPermissionStatus);
     });
     return () => subscription.remove();
   }, []);
 
-  return { status, request };
+  return { status, asking, request };
+}
+
+/**
+ * The front camera, once the system has listed its cameras. `searching` stays
+ * true until that list has arrived, so "still starting" is never mistaken for
+ * "this device has no front camera".
+ */
+function useFrontCamera(): { device: CameraDevice | undefined; searching: boolean } {
+  const [found, setFound] = useState<{ device: CameraDevice | undefined; searching: boolean }>({
+    device: undefined,
+    searching: true,
+  });
+  useEffect(() => {
+    let alive = true;
+    const settle = (device: CameraDevice | undefined) => {
+      if (!alive) return;
+      // Keep the same object while it is the same camera: a new one would restart the camera.
+      setFound((previous) =>
+        !previous.searching && previous.device?.id === device?.id ? previous : { device, searching: false },
+      );
+    };
+    const look = () => {
+      getDefaultCameraDevice('front').then(settle, () => settle(undefined));
+    };
+    look();
+    const subscription = addOnCameraDevicesChangedListener(look);
+    return () => {
+      alive = false;
+      subscription.remove();
+    };
+  }, []);
+  return found;
 }
 
 function useAppActive(): boolean {
@@ -211,6 +381,7 @@ function ScannerBody(props: FaceScannerProps) {
     allowRetry = true,
     performanceMode = 'accurate',
     lightCheck = true,
+    showCoach = true,
   } = props;
 
   const window = useWindowDimensions();
@@ -223,27 +394,62 @@ function ScannerBody(props: FaceScannerProps) {
 
   const access = useCameraAccess();
   const appActive = useAppActive();
-  const device = useCameraDevice('front');
-  const cameraRef = useRef<VisionCamera>(null);
+  const { device, searching } = useFrontCamera();
+  const cameraRef = useRef<CameraRef>(null);
   const [cameraKey, setCameraKey] = useState(0);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
+  const photoOutput = usePhotoOutput({
+    targetResolution: props.photoResolution ?? DEFAULT_PHOTO_RESOLUTION,
+    // JPEG everywhere: the system default on iPhone is HEIC, which many backends cannot read.
+    containerFormat: 'jpeg',
+    quality: props.photoQuality ?? 0.9,
+    qualityPrioritization: 'speed',
+  });
   const shutterSound = props.shutterSound ?? false;
   const capture = useCallback(async (): Promise<NativePhoto> => {
-    const camera = cameraRef.current;
-    if (!camera) throw new Error('The camera is not ready');
-    const photo = await camera.takePhoto({ flash: 'off', enableShutterSound: shutterSound });
+    const photo = await photoOutput.capturePhotoToFile({ flashMode: 'off', enableShutterSound: shutterSound }, {});
+    // Cameras store the picture the way the sensor sits (usually on its side) and note how to turn it.
+    const sideways = photo.orientation === 'left' || photo.orientation === 'right';
     return {
-      path: photo.path,
-      uri: toFileUri(photo.path),
-      width: photo.width,
-      height: photo.height,
+      path: photo.filePath,
+      uri: toFileUri(photo.filePath),
+      width: sideways ? photo.height : photo.width,
+      height: sideways ? photo.width : photo.height,
       isMirrored: photo.isMirrored,
       orientation: photo.orientation,
     };
-  }, [shutterSound]);
+  }, [photoOutput, shutterSound]);
 
-  const granted = access.status === 'granted';
+  // Motion. The ring is driven directly so that it can follow the head between renders.
+  const reducedMotion = useReducedMotion();
+  const still = props.animations === false || reducedMotion;
+  const coach = useCoach();
+  const ring = useRef(new Animated.Value(0)).current;
+  const ringAt = useRef(0);
+  const driveRing = useCallback(
+    (target: number, quick: boolean) => {
+      const value = Math.min(1, Math.max(0, Number.isFinite(target) ? target : 0));
+      if (Math.abs(value - ringAt.current) < 0.002) return;
+      ringAt.current = value;
+      Animated.timing(ring, {
+        toValue: value,
+        duration: quick ? 160 : 420,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    },
+    [ring],
+  );
+  const [shots, setShots] = useState(0);
+  const onEventRef = useRef(onEvent);
+  onEventRef.current = onEvent;
+  const handleEvent = useCallback((event: ScanEvent) => {
+    if (event.type === 'capture_requested') setShots((count) => count + 1);
+    onEventRef.current?.(event);
+  }, []);
+
+  const granted = access.status === 'authorized';
   const session = useScanSession<NativePhoto>({
     config: pickConfig(props),
     capture,
@@ -251,7 +457,7 @@ function ScannerBody(props: FaceScannerProps) {
     verify,
     onComplete,
     onFailure,
-    onEvent,
+    onEvent: handleEvent,
     paused: !active || !appActive || !granted || cameraError !== null,
   });
   const { snapshot, phase, feed, engine } = session;
@@ -263,69 +469,143 @@ function ScannerBody(props: FaceScannerProps) {
     if (!lightCheck) engine.setBrightness(null);
   }, [engine, lightCheck]);
 
-  // The detector rebuilds its native pipeline whenever these change identity,
-  // so both must stay stable across renders.
-  const faceDetectionOptions = useMemo(() => detectionOptions(performanceMode), [performanceMode]);
   const yawSign = (props.invertYaw ? -1 : 1) * defaultYawSign(Platform.OS);
   const yawSignRef = useRef(yawSign);
   yawSignRef.current = yawSign;
-  const frameRef = useRef({
-    aspect: undefined as number | undefined,
-    width: 0,
-    height: 0,
-    tries: 0,
-    lightAt: 0,
-    lightBroken: false,
-  });
+  /** Size of the camera preview on screen, in points. Set further down, once the layout is known. */
+  const previewRef = useRef({ width: 0, height: 0, aspect: 1 });
+  const lightRef = useRef<LightMeter>(newLightMeter());
+  useEffect(() => {
+    // A different camera: read its lens once and give the light check a fresh start.
+    let aperture = 2;
+    try {
+      const reported = device?.lensAperture;
+      if (typeof reported === 'number' && reported > 0) aperture = reported;
+    } catch {
+      // Keep the usual phone aperture.
+    }
+    lightRef.current = newLightMeter(aperture);
+  }, [device, cameraKey]);
 
   const handleFaces = useCallback(
-    (faces: Face[], frame: Frame) => {
-      const info = frameRef.current;
-      // Read the frame size once. The frame is only valid inside this callback,
-      // and the read can throw if it was already released.
-      if (info.aspect === undefined && info.tries < 10) {
-        info.tries += 1;
-        try {
-          const width = frame.width;
-          const height = frame.height;
-          if (width > 0 && height > 0) {
-            info.width = width;
-            info.height = height;
-            info.aspect = Math.max(width, height) / Math.min(width, height);
-          }
-        } catch {
-          // Fall back to the engine's default aspect.
-        }
-      }
-      // Brightness: a few hundred luma samples, a couple of times a second.
-      if (lightCheckRef.current && !info.lightBroken && info.width > 0) {
+    (faces: Face[]) => {
+      const camera = cameraRef.current;
+      if (!camera) return;
+
+      // Light level, a couple of times a second.
+      const light = lightRef.current;
+      if (lightCheckRef.current && !(light.exposureOff && light.snapshotOff)) {
         const now = Date.now();
-        if (now - info.lightAt >= LIGHT_INTERVAL_MS) {
-          info.lightAt = now;
-          try {
-            const pixels = new Uint8Array(frame.toArrayBuffer());
-            engineRef.current.setBrightness(lumaBrightness(pixels, info.width, info.height));
-          } catch {
-            // This device cannot hand frame pixels to JS. Carry on without the check.
-            info.lightBroken = true;
-            engineRef.current.setBrightness(null);
+        if (now - light.at >= LIGHT_INTERVAL_MS) {
+          light.at = now;
+          const meter = engineRef.current;
+
+          // First choice: the exposure the camera settled on.
+          let level: number | null = null;
+          if (!light.exposureOff) {
+            try {
+              const controller = camera.controller;
+              if (controller) level = exposureBrightness(controller.iso, controller.exposureDuration, light.aperture);
+            } catch {
+              level = null;
+            }
+            if (level !== null) {
+              light.exposureMisses = 0;
+              meter.setBrightness(level);
+            } else {
+              light.exposureMisses += 1;
+              if (light.exposureMisses > LIGHT_MISSES_ALLOWED) light.exposureOff = true;
+            }
           }
+
+          // Otherwise: a tiny copy of what the preview shows. Started on the very
+          // first miss, so there is a reading before the flow gets going.
+          if (level === null && !light.snapshotOff && !light.busy && now - light.snapshotAt >= SNAPSHOT_INTERVAL_MS) {
+            light.snapshotAt = now;
+            light.busy = true;
+            const settle = (seen: number | null) => {
+              light.busy = false;
+              // A different camera has its own meter by now, and the check may have been switched off meanwhile.
+              if (lightRef.current !== light || !lightCheckRef.current) return;
+              if (seen !== null) {
+                light.snapshotMisses = 0;
+                engineRef.current.setBrightness(seen);
+                return;
+              }
+              light.snapshotMisses += 1;
+              if (light.snapshotMisses > SNAPSHOT_MISSES_ALLOWED) {
+                light.snapshotOff = true;
+                // Neither way works here. Carry on without the check.
+                if (light.exposureOff) engineRef.current.setBrightness(null);
+              }
+            };
+            snapshotBrightness(camera).then(settle, () => settle(null));
+          }
+          if (light.exposureOff && light.snapshotOff) meter.setBrightness(null);
         }
       }
 
+      const preview = previewRef.current;
       const observations: FaceObservation[] = [];
-      for (const face of faces) {
-        const observation = fromMLKitFace(face, {
-          yawSign: yawSignRef.current === 1 ? 1 : -1,
-          frameWidth: info.width,
-          frameHeight: info.height,
-        });
-        if (observation) observations.push(observation);
+      try {
+        const project = viewProjection(
+          (point) => camera.convertCameraPointToViewPoint(point),
+          preview.width,
+          preview.height,
+        );
+        for (const face of faces) {
+          const observation = fromMLKitFace(face, { yawSign: yawSignRef.current === 1 ? 1 : -1, project });
+          if (observation) observations.push(observation);
+        }
+      } catch {
+        // The preview is not on screen yet, so positions cannot be mapped. Wait for the next frame.
+        return;
       }
-      feed(observations, info.aspect);
+      // Positions are now fractions of the preview itself, so the preview is the frame.
+      feed(observations, preview.aspect);
+
+      // Let the screen react to this frame without waiting for a render: the
+      // coach copies the head, and the ring fills as the action is carried out.
+      const current = engineRef.current;
+      const live = current.getLive();
+      coach.follow(live);
+      const now = current.getSnapshot();
+      if (now.status === 'challenge') {
+        const parts = now.stepCount + (current.config.finalCapture ? 1 : 0);
+        if (parts > 0) driveRing(now.progress + live.actionProgress / parts, true);
+      } else if (now.status !== 'completed') {
+        // Not in an action: show what is finished. This also takes the ring back
+        // after a restart part-way through the first action, when "finished" is 0 before and after.
+        driveRing(now.progress, false);
+      }
     },
-    [feed],
+    [coach, driveRing, feed],
   );
+  const handleFacesRef = useRef(handleFaces);
+  handleFacesRef.current = handleFaces;
+
+  const onErrorRef = useRef(onError);
+  onErrorRef.current = onError;
+  const detectorErrorReported = useRef(false);
+
+  // Detection runs natively as one of the camera's outputs and only hands the
+  // faces to JavaScript. Creating it again would restart the camera, so it is
+  // made once per `performanceMode` and reaches the latest handlers through refs.
+  const faceOutput = useMemo(
+    () =>
+      createFaceDetectorOutput({
+        ...detectionOptions(performanceMode),
+        onFacesDetected: (faces) => handleFacesRef.current(faces),
+        onError: (error) => {
+          // One frame failing to analyse is not worth interrupting the user for; report it once.
+          if (detectorErrorReported.current) return;
+          detectorErrorReported.current = true;
+          onErrorRef.current?.(error instanceof Error ? error : new Error(String(error)));
+        },
+      }),
+    [performanceMode],
+  );
+  const outputs = useMemo(() => [photoOutput, faceOutput], [photoOutput, faceOutput]);
 
   const handleCameraError = useCallback(
     (error: { message?: string }) => {
@@ -338,7 +618,7 @@ function ScannerBody(props: FaceScannerProps) {
 
   const retryCamera = useCallback(() => {
     setCameraError(null);
-    frameRef.current = { aspect: undefined, width: 0, height: 0, tries: 0, lightAt: 0, lightBroken: false };
+    detectorErrorReported.current = false;
     setCameraKey((key) => key + 1);
   }, []);
 
@@ -360,12 +640,26 @@ function ScannerBody(props: FaceScannerProps) {
     if (title) AccessibilityInfo.announceForAccessibility(title);
   }, [title]);
 
+  // Steps completed, restarts and the finish move the ring from here; in between it follows the head.
+  useEffect(() => {
+    if (done) driveRing(1, false);
+    else if (snapshot.status !== 'challenge') driveRing(snapshot.progress, false);
+  }, [done, driveRing, snapshot.progress, snapshot.status]);
+
+  // Counts the moments worth celebrating: each step passed, and the finish.
+  const cheers = useRef({ count: 0, steps: 0, done: false });
+  if (snapshot.completedSteps > cheers.current.steps || (done && !cheers.current.done)) cheers.current.count += 1;
+  cheers.current.steps = snapshot.completedSteps;
+  cheers.current.done = done;
+  const cheer = cheers.current.count;
+
   // A head-shaped oval: `ovalWidth` wide and `aspect` times as tall.
   const aspect = engine.config.previewAspect;
   const ovalWidth = even(
     props.previewSize ?? Math.max(150, Math.min(window.width * 0.62, (window.height * 0.4) / aspect, 280)),
   );
   const ovalHeight = Math.round(ovalWidth * aspect);
+  previewRef.current = { width: ovalWidth, height: ovalHeight, aspect };
   const ringWidth = ovalWidth + 2 * (RING_GAP + RING_THICKNESS);
   const ringHeight = ringWidth * aspect;
   // The camera is a plain rectangle (Android draws it on a surface that ignores
@@ -379,10 +673,14 @@ function ScannerBody(props: FaceScannerProps) {
   const flatStyle = StyleSheet.flatten(props.style) as ViewStyle | undefined;
   const backdrop = typeof flatStyle?.backgroundColor === 'string' ? flatStyle.backgroundColor : theme.background;
   const {
-    isMirrored: _isMirrored,
+    device: _device,
+    outputs: _outputs,
+    mirrorMode: _mirrorMode,
     resizeMode: _resizeMode,
-    pixelFormat: _pixelFormat,
-    frameProcessor: _frameProcessor,
+    isActive: _isActive,
+    ref: _ref,
+    onError: _onError,
+    style: _style,
     ...extraCameraProps
   } = props.cameraProps ?? {};
 
@@ -391,13 +689,22 @@ function ScannerBody(props: FaceScannerProps) {
   const titleFont = theme.titleFontFamily ?? theme.fontFamily;
   const bodyFont = theme.fontFamily;
 
+  const direction =
+    inAction && snapshot.guidance !== 'action_passed' && snapshot.status === 'challenge'
+      ? hintDirection(snapshot.action)
+      : null;
+  const coachShown = showCoach && window.height >= COACH_MIN_HEIGHT;
+  const coachColor = positive ? theme.success : inAction ? theme.accent : theme.mutedText;
+
   const showCamera = granted && device != null && cameraError === null;
   const cameraActive = showCamera && active && appActive && phase === 'scanning';
 
   let panel: ReactNode = null;
-  if (access.status !== 'granted') {
+  if (access.status !== 'authorized') {
+    // Android reports "not determined" again after one refusal (it may still be
+    // asked a second time), so the status alone cannot mean "still asking".
     panel =
-      access.status === 'not-determined' ? (
+      access.asking ? (
         <Panel theme={theme} busy title={strings.loadingCamera} />
       ) : (
         <Panel
@@ -410,6 +717,8 @@ function ScannerBody(props: FaceScannerProps) {
           onSecondary={onCancel}
         />
       );
+  } else if (searching) {
+    panel = <Panel theme={theme} busy title={strings.loadingCamera} />;
   } else if (device == null) {
     panel = (
       <Panel
@@ -459,23 +768,20 @@ function ScannerBody(props: FaceScannerProps) {
           <View style={[styles.preview, { width: ovalWidth, height: ovalHeight }]}>
             {showCamera ? (
               <Camera
-                photoQualityBalance="speed"
                 {...extraCameraProps}
                 key={cameraKey}
                 ref={cameraRef}
                 style={StyleSheet.absoluteFill}
                 device={device}
                 isActive={cameraActive}
-                photo
-                // Left/right detection and the framing maths assume exactly these two.
-                isMirrored
+                outputs={outputs}
+                // A selfie preview is a mirror, and the oval shows the middle of the picture.
+                mirrorMode="auto"
                 resizeMode="cover"
-                enableZoomGesture={false}
-                faceDetectionOptions={faceDetectionOptions}
-                faceDetectionCallback={handleFaces}
                 onError={handleCameraError}
               />
             ) : null}
+            {still ? null : <Flash trigger={shots} />}
           </View>
           <View
             pointerEvents="none"
@@ -491,26 +797,63 @@ function ScannerBody(props: FaceScannerProps) {
               transform: [{ scaleY: aspect }],
             }}
           />
-          <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+          <Pop trigger={cheer} breathing={phase === 'scanning' && !snapshot.faceDetected && panel === null} still={still}>
             <ProgressRing
               size={ringWidth}
               aspect={aspect}
               thickness={RING_THICKNESS}
               progress={done ? 1 : snapshot.progress}
+              animated={ring}
               color={ringColor}
               trackColor={theme.track}
+            />
+          </Pop>
+          {still ? null : (
+            <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.centered]}>
+              <Ripple width={ringWidth} aspect={aspect} color={theme.success} trigger={cheer} />
+            </View>
+          )}
+          <View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.centered]}>
+            <CheckBadge
+              shown={done}
+              size={Math.round(ovalWidth * 0.4)}
+              color={theme.success}
+              onColor={theme.background}
+              still={still}
             />
           </View>
         </View>
       </View>
 
+      {coachShown ? (
+        <View style={[styles.coach, { marginTop: -Math.max(0, stagePadding - 14) }]} accessible={false}>
+          <View style={styles.coachSide}>
+            {direction === 'left' ? <DirectionHint direction="left" color={theme.accent} still={still} /> : null}
+          </View>
+          <View style={styles.centered}>
+            <View style={styles.coachAbove}>
+              {direction === 'up' ? <DirectionHint direction="up" color={theme.accent} still={still} /> : null}
+            </View>
+            <FaceCoach size={COACH_SIZE} color={coachColor} values={coach.values} />
+            <View style={styles.coachBelow}>
+              {direction === 'down' ? <DirectionHint direction="down" color={theme.accent} still={still} /> : null}
+            </View>
+          </View>
+          <View style={styles.coachSide}>
+            {direction === 'right' ? <DirectionHint direction="right" color={theme.accent} still={still} /> : null}
+          </View>
+        </View>
+      ) : null}
+
       <View style={styles.copy}>
-        <Text
-          accessibilityRole="header"
-          style={[styles.title, { color: positive ? theme.success : theme.text, fontFamily: titleFont }]}
-        >
-          {title}
-        </Text>
+        <Appear when={title} still={still}>
+          <Text
+            accessibilityRole="header"
+            style={[styles.title, { color: positive ? theme.success : theme.text, fontFamily: titleFont }]}
+          >
+            {title}
+          </Text>
+        </Appear>
         <Text style={[styles.subtitle, { color: theme.mutedText, fontFamily: bodyFont }]}>{subtitle}</Text>
         {phase === 'verifying' ? <ActivityIndicator color={theme.accent} style={styles.spinner} /> : null}
       </View>
@@ -667,6 +1010,31 @@ const styles = StyleSheet.create({
   preview: {
     overflow: 'hidden',
     backgroundColor: '#000000',
+  },
+  centered: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coach: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 14,
+  },
+  coachSide: {
+    width: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coachAbove: {
+    height: 16,
+    justifyContent: 'flex-end',
+    marginBottom: 4,
+  },
+  coachBelow: {
+    height: 16,
+    justifyContent: 'flex-start',
+    marginTop: 4,
   },
   copy: {
     alignItems: 'center',

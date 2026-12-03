@@ -19,7 +19,7 @@ const {
   resolveStrings,
   stepCounterText,
 } = require('../packages/react-native/dist/core/index.js');
-const { makeFace } = require('./helpers.cjs');
+const { makeFace, Sim } = require('./helpers.cjs');
 
 test('each mode resolves to its preset', () => {
   const enroll = resolveConfig({ mode: 'enroll' });
@@ -234,4 +234,64 @@ test('guidanceText picks the action or failure wording when relevant', () => {
   assert.equal(guidanceText({ ...base, guidance: 'failed' }), defaultStrings.guidance.failed);
   assert.equal(stepCounterText(2, 5), 'Step 2 of 5');
   assert.equal(stepCounterText(1, 3, resolveStrings({ stepCounter: '{current}/{total}' })), '1/3');
+});
+
+// ---------------------------------------------------------------------------
+// sequence: exactly these poses, in this order
+// ---------------------------------------------------------------------------
+
+test('sequence runs exactly the listed actions in the listed order, every time', () => {
+  const sequence = ['smile', 'turn_left', 'turn_right', 'look_up', 'look_down', 'blink'];
+  for (let seed = 1; seed <= 20; seed += 1) {
+    const sim = new Sim({ mode: 'enroll', sequence, seed });
+    sim.run();
+    assert.deepEqual(sim.events.find((event) => event.type === 'started').steps, sequence);
+    assert.deepEqual(sim.events.filter((event) => event.type === 'step_passed').map((event) => event.action), sequence);
+  }
+});
+
+test('sequence keeps the mode\'s other behaviour: enroll still photographs each pose and the frontal face', () => {
+  const sim = new Sim({ mode: 'enroll', sequence: ['turn_left', 'smile', 'look_up'] });
+  sim.run();
+  assert.equal(sim.snap.status, 'completed');
+  assert.deepEqual(
+    sim.captures.map((request) => [request.kind, request.action]),
+    [
+      ['action', 'turn_left'],
+      ['action', 'look_up'],
+      ['final', null],
+    ],
+  );
+});
+
+test('sequence may repeat an action and is never altered on the device', () => {
+  const sim = new Sim({ sequence: ['blink', 'smile', 'blink'] });
+  sim.settle();
+  // Let the first action time out twice: a fixed sequence asks again instead of swapping it.
+  sim.hold({}, 10_500);
+  assert.equal(sim.count('step_substituted'), 0);
+  assert.equal(sim.snap.action, 'blink');
+  sim.run();
+  assert.deepEqual(sim.events.filter((event) => event.type === 'step_passed').map((event) => event.action), ['blink', 'smile', 'blink']);
+});
+
+test('sequence is the same as actions with randomize: false', () => {
+  const a = resolveConfig({ mode: 'authenticate', sequence: ['turn_left', 'blink'] });
+  const b = resolveConfig({ mode: 'authenticate', actions: ['turn_left', 'blink'], randomize: false });
+  assert.deepEqual(a, b);
+  assert.equal(a.randomize, false);
+  assert.equal(a.actionCount, 2);
+  assert.equal(a.substituteOnTimeout, false);
+  // Saying randomize: false as well is redundant, not an error.
+  assert.deepEqual(resolveConfig({ sequence: ['blink'], randomize: false }).actions, ['blink']);
+});
+
+test('sequence refuses combinations that would contradict it, naming the option', () => {
+  assert.throws(() => resolveConfig({ sequence: ['blink'], actions: ['smile'] }), /sequence cannot be combined with actions/);
+  assert.throws(() => resolveConfig({ sequence: ['blink'], actionCount: 1 }), /sequence cannot be combined with actionCount/);
+  assert.throws(() => resolveConfig({ sequence: ['blink'], randomize: true }), /sequence cannot be combined with randomize/);
+  assert.throws(() => resolveConfig({ sequence: ['blink'], substituteOnTimeout: true }), /sequence cannot be combined with substituteOnTimeout/);
+  assert.throws(() => resolveConfig({ sequence: [] }), /sequence is empty/);
+  assert.throws(() => resolveConfig({ sequence: 'blink' }), /sequence must be an array/);
+  assert.throws(() => resolveConfig({ sequence: ['blink', 'wink'] }), /unknown action "wink"/);
 });

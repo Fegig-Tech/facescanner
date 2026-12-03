@@ -11,6 +11,7 @@ npm run build
 
 cd examples/expo
 npm install
+npx expo prebuild
 npx expo run:android      # or: npx expo run:ios
 ```
 
@@ -20,11 +21,15 @@ If Metro cannot resolve the linked package on your machine, install a packed cop
 
 ```sh
 cd ../../packages/react-native && npm pack
-cd ../../examples/expo && npm install ../../packages/react-native/fegig-tech-facescanner-react-native-0.1.0.tgz
+cd ../../examples/expo && npm install ../../packages/react-native/fegig-tech-facescanner-react-native-1.0.0.tgz
 ```
 
 The files that matter:
 
 - `App.tsx`: the whole example.
-- `app.json`: the VisionCamera config plugin, the camera permission text, and Android `minSdkVersion` 26 (the face detector needs it).
-- `babel.config.js`: the worklets plugin that frame processors need.
+- `app.json`: the camera permission text (`NSCameraUsageDescription` on iOS), the `android.permission.CAMERA` permission, and the iOS deployment target of 15.5 that the face detector's ML Kit dependency needs (set with `expo-build-properties`). The camera itself needs no config plugin.
+- `package.json`: the libraries the scanner needs next to the package: `react-native-vision-camera` (v5), `react-native-vision-camera-face-detector` (2.x), `react-native-nitro-modules` and `react-native-nitro-image`. There are no worklets or Babel plugin dependencies.
+- `babel.config.js`: just `babel-preset-expo`. Face detection runs natively, so the scanner needs nothing added here.
+- `metro.config.js`: only needed because this example links to the package inside the repository.
+
+Android works with the default Expo minimum SDK. The iOS build has not been run by us: no Mac was available.

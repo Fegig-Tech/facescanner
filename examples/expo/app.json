@@ -4,28 +4,26 @@
     "slug": "facescanner-example",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "tech.fegig.facescanner.example",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSCameraUsageDescription": "$(PRODUCT_NAME) uses the camera to check that it is really you."
+      }
     },
     "android": {
-      "package": "tech.fegig.facescanner.example"
+      "package": "tech.fegig.facescanner.example",
+      "permissions": [
+        "android.permission.CAMERA"
+      ]
     },
     "plugins": [
       [
-        "react-native-vision-camera",
-        {
-          "cameraPermissionText": "$(PRODUCT_NAME) uses the camera to check that it is really you.",
-          "enableMicrophonePermission": false
-        }
-      ],
-      [
         "expo-build-properties",
         {
-          "android": {
-            "minSdkVersion": 26
+          "ios": {
+            "deploymentTarget": "15.5"
           }
         }
       ]

@@ -1,7 +1,7 @@
 {
   "name": "@fegig-tech/facescanner-react-native",
   "description": "Face liveness detection, face enrollment and face authentication for React Native and Expo. On-device, lightweight, no per-check fees.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "MIT",
   "author": "Fegig Tech",
   "homepage": "https://github.com/Fegig-Tech/facescanner#readme",
@@ -44,6 +44,7 @@
     "biometrics",
     "fintech",
     "vision-camera",
+    "vision-camera-v5",
     "mlkit",
     "ios",
     "android"
@@ -58,10 +59,11 @@
     "./package.json": "./package.json"
   },
   "peerDependencies": {
-    "react": ">=18.0.0",
-    "react-native": ">=0.74.0",
-    "react-native-vision-camera": ">=4.0.0 <5.0.0",
-    "react-native-vision-camera-face-detector": ">=1.8.0 <2.0.0",
-    "react-native-worklets-core": ">=1.3.0"
+    "react": ">=19.0.0",
+    "react-native": ">=0.78.0",
+    "react-native-nitro-image": ">=0.15.0",
+    "react-native-nitro-modules": ">=0.37.2",
+    "react-native-vision-camera": ">=5.0.10 <6.0.0",
+    "react-native-vision-camera-face-detector": ">=2.0.0 <3.0.0"
   }
 }

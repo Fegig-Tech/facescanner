@@ -194,7 +194,25 @@ function ordered(group: string, low: string, lowValue: number, high: string, hig
   }
 }
 
-export function resolveConfig(config: LivenessConfig = {}): ResolvedConfig {
+/** `sequence` is shorthand for a fixed list: turn it into `actions` with `randomize: false`. */
+function withSequence(config: LivenessConfig): LivenessConfig {
+  const sequence = config.sequence;
+  if (sequence === undefined) return config;
+  if (!Array.isArray(sequence)) throw new RangeError('facescanner: sequence must be an array');
+  if (sequence.length === 0) {
+    throw new RangeError('facescanner: sequence is empty. For a scan with no actions, set actionCount: 0 instead');
+  }
+  if (config.actions !== undefined) throw new RangeError('facescanner: sequence cannot be combined with actions');
+  if (config.actionCount !== undefined) throw new RangeError('facescanner: sequence cannot be combined with actionCount');
+  if (config.randomize === true) throw new RangeError('facescanner: sequence cannot be combined with randomize: true');
+  if (config.substituteOnTimeout) {
+    throw new RangeError('facescanner: sequence cannot be combined with substituteOnTimeout');
+  }
+  return { ...config, actions: sequence, randomize: false };
+}
+
+export function resolveConfig(input: LivenessConfig = {}): ResolvedConfig {
+  const config = withSequence(input);
   const mode: ScanMode = config.mode ?? 'liveness';
   const preset = MODE_PRESETS[mode];
   if (!preset) throw new RangeError(`facescanner: unknown mode "${String(mode)}"`);
