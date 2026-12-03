@@ -1,11 +1,12 @@
 name: Release
 
-# Publishes both packages when a v<version> tag is pushed.
+# Stages both packages on npm when a v<version> tag is pushed.
 #
-# Before the first run:
-#   1. Publish each package once by hand so the names exist on npm.
-#   2. On npmjs.com, add this repository and workflow as a trusted publisher for
-#      each package (or add an NPM_TOKEN secret to the "release" environment).
+# npm trusts this workflow (trusted publishing: Fegig-Tech/facescanner,
+# release.yml, environment "release"), so it needs no token. It may only stage
+# a release: nothing is published until a maintainer approves each package
+# with two-factor authentication, on npmjs.com under Staged Packages or with
+# `npm stage approve <id>`.
 
 on:
   push:
@@ -62,7 +63,7 @@ jobs:
         run: npm test
 
   publish:
-    name: Publish to npm
+    name: Stage on npm
     needs: verify
     runs-on: ubuntu-latest
     environment: release
@@ -83,36 +84,32 @@ jobs:
       - name: Build
         run: npm run build
 
+      # Staging needs npm 11.21 or later, which ships with current Node 24.
+      - name: Check npm can stage
+        run: npm --version && npm stage --help > /dev/null
+
       # A version that is already on npm is left alone, so the run can be repeated
       # after a partial failure and the tag of a hand-published version still passes.
-      - name: Publish react-native-liveness
+      - name: Stage react-native-liveness
         working-directory: packages/react-native
         run: |
           if npm view "react-native-liveness@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
-            echo "::notice::react-native-liveness@$VERSION is already on npm, not publishing it again"
-          elif [ "$PRIVATE" = "true" ]; then
-            npm publish --access public --ignore-scripts
+            echo "::notice::react-native-liveness@$VERSION is already on npm, not staging it again"
           else
-            npm publish --provenance --access public --ignore-scripts
+            npm stage publish --provenance --access public --ignore-scripts
+            echo "::notice::react-native-liveness@$VERSION is staged. Approve it on npmjs.com under Staged Packages."
           fi
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-          # npm only attests provenance for public repositories.
-          PRIVATE: ${{ github.event.repository.private }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
-      - name: Publish liveness-web
+      - name: Stage liveness-web
         working-directory: packages/web
         run: |
           if npm view "liveness-web@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
-            echo "::notice::liveness-web@$VERSION is already on npm, not publishing it again"
-          elif [ "$PRIVATE" = "true" ]; then
-            npm publish --access public --ignore-scripts
+            echo "::notice::liveness-web@$VERSION is already on npm, not staging it again"
           else
-            npm publish --provenance --access public --ignore-scripts
+            npm stage publish --provenance --access public --ignore-scripts
+            echo "::notice::liveness-web@$VERSION is staged. Approve it on npmjs.com under Staged Packages."
           fi
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-          # npm only attests provenance for public repositories.
-          PRIVATE: ${{ github.event.repository.private }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
