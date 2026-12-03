@@ -162,7 +162,7 @@ npm run size        # how much code each package adds to an app
 
 `npm run build` compiles the source once and assembles `packages/*/dist`. The engine is compiled into each package rather than published separately, so an app installs exactly one package.
 
-**Releasing.** Bump `version` in the root and both package manifests and `SDK_VERSION` in `src/core/version.ts` (a test keeps them equal), add a section to `CHANGELOG.md`, then push a `v<version>` tag. The release workflow verifies and publishes both packages, and leaves alone any package whose version is already on npm. The first publish of each package has to be done by hand so the names exist on npm.
+**Releasing.** Bump `version` in the root and both package manifests and `SDK_VERSION` in `src/core/version.ts` (a test keeps them equal), add a section to `CHANGELOG.md`, then push a `v<version>` tag. The release workflow verifies both packages and stages them on npm through trusted publishing (no token is stored anywhere). Nothing is published until a maintainer approves each staged package with two-factor authentication on npmjs.com, under Staged Packages. A version that is already on npm is skipped.
 
 ## FAQ
 
