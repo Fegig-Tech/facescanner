@@ -1,11 +1,11 @@
-# FaceScanner: face liveness detection, face enrollment and face authentication for React Native and the web
+# react-native-liveness and liveness-web: face liveness detection, face enrollment and face authentication for React Native and the web
 
 [![CI](https://github.com/Fegig-Tech/facescanner/actions/workflows/ci.yml/badge.svg)](https://github.com/Fegig-Tech/facescanner/actions/workflows/ci.yml)
-[![react-native](https://img.shields.io/npm/v/@fegig-tech/facescanner-react-native.svg?label=react-native)](https://www.npmjs.com/package/@fegig-tech/facescanner-react-native)
-[![web](https://img.shields.io/npm/v/@fegig-tech/facescanner-web.svg?label=web)](https://www.npmjs.com/package/@fegig-tech/facescanner-web)
+[![react-native](https://img.shields.io/npm/v/react-native-liveness.svg?label=react-native)](https://www.npmjs.com/package/react-native-liveness)
+[![web](https://img.shields.io/npm/v/liveness-web.svg?label=web)](https://www.npmjs.com/package/liveness-web)
 [![license](https://img.shields.io/badge/license-MIT-green.svg)](./LICENSE)
 
-**FaceScanner** is a lightweight, open-source SDK that adds a **liveness check**, a guided **face enrollment** and a quick **face authentication** scan to your app. It runs on the device: no account, no API key and no per-check fee.
+**react-native-liveness** and **liveness-web** add a **liveness check**, a guided **face enrollment** and a quick **face authentication** scan to your app. They are lightweight and open source, and they run on the device: no account, no API key and no per-check fee.
 
 It is made for fintech, KYC onboarding, account recovery and any product that needs to know a real person is in front of the camera, on **React Native / Expo (iOS and Android)** and in the **browser**.
 
@@ -18,21 +18,21 @@ It is made for fintech, KYC onboarding, account recovery and any product that ne
 
 | You are building | Install | Docs |
 | --- | --- | --- |
-| A React Native or Expo app | `npm install @fegig-tech/facescanner-react-native` | [packages/react-native](./packages/react-native/README.md) |
-| A website or web app | `npm install @fegig-tech/facescanner-web` | [packages/web](./packages/web/README.md) |
+| A React Native or Expo app | `npm install react-native-liveness` | [packages/react-native](./packages/react-native/README.md) |
+| A website or web app | `npm install liveness-web` | [packages/web](./packages/web/README.md) |
 
 They are two separate packages on purpose, so a mobile app can never pull in the web scanner or the other way round. Both contain the same scan engine, so they behave the same.
 
 ```tsx
 // React Native
-import { FaceScanner } from '@fegig-tech/facescanner-react-native';
+import { FaceScanner } from 'react-native-liveness';
 
 <FaceScanner mode="enroll" onComplete={(result) => upload(result.photos)} onCancel={goBack} />;
 ```
 
 ```ts
 // Web
-import { mountFaceScanner } from '@fegig-tech/facescanner-web';
+import { mountFaceScanner } from 'liveness-web';
 
 mountFaceScanner(document.getElementById('scan')!, {
   mode: 'authenticate',
@@ -167,13 +167,13 @@ npm run size        # how much code each package adds to an app
 ## FAQ
 
 **How do I add liveness detection to a React Native app?**
-Install `@fegig-tech/facescanner-react-native` with VisionCamera 5 and the face detector, then render `<FaceScanner mode="liveness" onComplete={…} />`. See the [React Native guide](./packages/react-native/README.md).
+Install `react-native-liveness` with VisionCamera 5 and the face detector, then render `<FaceScanner mode="liveness" onComplete={…} />`. See the [React Native guide](./packages/react-native/README.md).
 
 **Does it work with Expo?**
 Yes, in development and production builds. Not in Expo Go, because the camera and ML Kit are native code.
 
 **Is there a JavaScript face liveness check for the browser?**
-Yes: `@fegig-tech/facescanner-web`, which uses MediaPipe Face Landmarker and works with any framework.
+Yes: `liveness-web`, which uses MediaPipe Face Landmarker and works with any framework.
 
 **Is it free?**
 Yes. MIT licensed, on-device, no key or account.

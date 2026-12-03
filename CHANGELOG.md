@@ -1,12 +1,12 @@
 # Changelog
 
-Both packages, `@fegig-tech/facescanner-react-native` and `@fegig-tech/facescanner-web`, are released together under the same version.
+Both packages, `react-native-liveness` and `liveness-web`, are released together under the same version.
 
 ## [Unreleased]
 
 ## [1.0.0] - 2026-12-03
 
-First release.
+First release, published as `react-native-liveness` and `liveness-web`. The same code was briefly published as `@fegig-tech/facescanner-react-native` and `@fegig-tech/facescanner-web`; those names are deprecated.
 
 ### Added
 

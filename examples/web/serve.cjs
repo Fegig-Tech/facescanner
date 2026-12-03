@@ -41,7 +41,7 @@ async function main() {
       response.writeHead(200, { 'content-type': types[path.extname(file)] || 'application/octet-stream' });
       fs.createReadStream(file).pipe(response);
     })
-    .listen(port, () => console.log(`FaceScanner web example: http://localhost:${port}`));
+    .listen(port, () => console.log(`liveness-web example: http://localhost:${port}`));
 }
 
 main().catch((error) => {

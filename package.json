@@ -1,8 +1,8 @@
 {
-  "name": "facescanner",
+  "name": "liveness",
   "version": "1.0.0",
   "private": true,
-  "description": "Source for @fegig-tech/facescanner-react-native and @fegig-tech/facescanner-web.",
+  "description": "Source for react-native-liveness and liveness-web.",
   "license": "MIT",
   "author": "Fegig Tech",
   "repository": {

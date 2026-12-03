@@ -1,5 +1,5 @@
 /**
- * @fegig-tech/facescanner-react-native
+ * react-native-liveness
  *
  * Requires react-native-vision-camera (v5, with react-native-nitro-modules and
  * react-native-nitro-image) and react-native-vision-camera-face-detector (v2) in

@@ -1,6 +1,6 @@
 /**
  * Browser example. In your own app the import is:
- *   import { mountFaceScanner } from '@fegig-tech/facescanner-web';
+ *   import { mountFaceScanner } from 'liveness-web';
  */
 import {
   type ScanMode,
@@ -76,7 +76,7 @@ function start(): void {
     },
     onFailure: (failure) => console.warn('scan failed', failure),
     onError: (error) => console.error(error),
-    onEvent: (event) => console.debug('[facescanner]', event),
+    onEvent: (event) => console.debug('[liveness]', event),
     // In production, send the result to your backend here and resolve with its verdict:
     // verify: async (result) => (await api.verify(result)).ok,
     ...(stand ? { stream: stand.stream, detector: stand.detector } : {}),

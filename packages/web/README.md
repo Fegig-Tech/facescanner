@@ -1,10 +1,10 @@
 # Face Liveness Detection, Face Enrollment and Face Authentication for the Web
 
-[![npm](https://img.shields.io/npm/v/@fegig-tech/facescanner-web.svg)](https://www.npmjs.com/package/@fegig-tech/facescanner-web)
-[![license](https://img.shields.io/npm/l/@fegig-tech/facescanner-web.svg)](./LICENSE)
+[![npm](https://img.shields.io/npm/v/liveness-web.svg)](https://www.npmjs.com/package/liveness-web)
+[![license](https://img.shields.io/npm/l/liveness-web.svg)](./LICENSE)
 [![types](https://img.shields.io/badge/types-TypeScript-blue.svg)](https://www.typescriptlang.org/)
 
-**FaceScanner** is a lightweight, open-source face scanning SDK for the **browser**. One function call gives your site a webcam liveness check, a guided face enrollment and a quick face authentication scan, all running on the visitor's device with MediaPipe.
+**liveness-web** is a lightweight, open-source face liveness SDK for the **browser**. One function call gives your site a webcam liveness check, a guided face enrollment and a quick face authentication scan, all running on the visitor's device with MediaPipe.
 
 It is built for fintech, KYC onboarding, account recovery and any web app that needs to know a real person is in front of the camera.
 
@@ -21,12 +21,12 @@ It is built for fintech, KYC onboarding, account recovery and any web app that n
 - **Feels alive:** the ring fills as the head turns and retreats if it turns back, a small line-drawn face copies the user (turns, blinks, smiles) and arrows point the way, with a ripple when a step passes and a flash when a photo is taken. Plain CSS, no animation library.
 - **Harder to fool than a simple gesture check:** random action order, actions detected as changes over time, one-person continuity, and a hook to verify on your server.
 
-> Building a mobile app? Use [`@fegig-tech/facescanner-react-native`](https://www.npmjs.com/package/@fegig-tech/facescanner-react-native). The two packages are separate so they cannot be mixed up.
+> Building a mobile app? Use [`react-native-liveness`](https://www.npmjs.com/package/react-native-liveness). The two packages are separate so they cannot be mixed up.
 
 ## Install
 
 ```sh
-npm install @fegig-tech/facescanner-web @mediapipe/tasks-vision
+npm install liveness-web @mediapipe/tasks-vision
 ```
 
 ## Quick start
@@ -36,7 +36,7 @@ npm install @fegig-tech/facescanner-web @mediapipe/tasks-vision
 ```
 
 ```ts
-import { mountFaceScanner } from '@fegig-tech/facescanner-web';
+import { mountFaceScanner } from 'liveness-web';
 
 const scanner = mountFaceScanner(document.getElementById('scan')!, {
   mode: 'liveness',
@@ -56,7 +56,7 @@ The page must be served over **https** (or `localhost`): browsers only give came
 
 ```tsx
 import { useEffect, useRef } from 'react';
-import { mountFaceScanner } from '@fegig-tech/facescanner-web';
+import { mountFaceScanner } from 'liveness-web';
 
 export function Liveness({ onDone }: { onDone: (selfie: Blob) => void }) {
   const host = useRef<HTMLDivElement>(null);

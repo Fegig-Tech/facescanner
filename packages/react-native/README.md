@@ -1,10 +1,10 @@
 # React Native Face Liveness Detection, Face Enrollment and Face Authentication
 
-[![npm](https://img.shields.io/npm/v/@fegig-tech/facescanner-react-native.svg)](https://www.npmjs.com/package/@fegig-tech/facescanner-react-native)
-[![license](https://img.shields.io/npm/l/@fegig-tech/facescanner-react-native.svg)](./LICENSE)
+[![npm](https://img.shields.io/npm/v/react-native-liveness.svg)](https://www.npmjs.com/package/react-native-liveness)
+[![license](https://img.shields.io/npm/l/react-native-liveness.svg)](./LICENSE)
 [![types](https://img.shields.io/badge/types-TypeScript-blue.svg)](https://www.typescriptlang.org/)
 
-**FaceScanner** is a lightweight, open-source face scanning SDK for **React Native and Expo** (iOS and Android). One component gives your app a liveness check, a guided face enrollment and a quick face authentication scan, all running on the device.
+**react-native-liveness** is a lightweight, open-source face liveness SDK for **React Native and Expo** (iOS and Android). One component gives your app a liveness check, a guided face enrollment and a quick face authentication scan, all running on the device.
 
 It is built for fintech, KYC onboarding, account recovery and any app that needs to know a real person is in front of the camera.
 
@@ -21,7 +21,7 @@ It is built for fintech, KYC onboarding, account recovery and any app that needs
 - **Harder to fool than a simple gesture check:** random action order, actions detected as changes over time, one-person continuity, and a hook to verify on your server.
 - **Yours to restyle and translate:** theme, fonts and every string.
 
-> Looking for the browser version? Use [`@fegig-tech/facescanner-web`](https://www.npmjs.com/package/@fegig-tech/facescanner-web). The two packages are separate so they cannot be mixed up.
+> Looking for the browser version? Use [`liveness-web`](https://www.npmjs.com/package/liveness-web). The two packages are separate so they cannot be mixed up.
 
 ## Contents
 
@@ -42,7 +42,7 @@ It is built for fintech, KYC onboarding, account recovery and any app that needs
 ## Install
 
 ```sh
-npm install @fegig-tech/facescanner-react-native react-native-vision-camera react-native-vision-camera-face-detector react-native-nitro-modules react-native-nitro-image
+npm install react-native-liveness react-native-vision-camera react-native-vision-camera-face-detector react-native-nitro-modules react-native-nitro-image
 ```
 
 These are peer dependencies, so your app owns them:
@@ -95,7 +95,7 @@ Then run `npx expo prebuild`, and `npx expo run:android` or `npx expo run:ios`. 
 ## Quick start
 
 ```tsx
-import { FaceScanner } from '@fegig-tech/facescanner-react-native';
+import { FaceScanner } from 'react-native-liveness';
 
 export function LivenessScreen({ navigation }) {
   return (
@@ -315,7 +315,7 @@ import {
   guidanceText,
   useScanSession,
   viewProjection,
-} from '@fegig-tech/facescanner-react-native';
+} from 'react-native-liveness';
 
 const cameraRef = useRef<CameraRef>(null);
 const photoOutput = usePhotoOutput({ containerFormat: 'jpeg' });

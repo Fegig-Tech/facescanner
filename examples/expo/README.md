@@ -1,4 +1,4 @@
-# FaceScanner Expo example
+# react-native-liveness Expo example
 
 A small app with the three flows (enroll, authenticate, liveness) and a result screen that shows the photos and the session facts.
 
@@ -15,13 +15,13 @@ npx expo prebuild
 npx expo run:android      # or: npx expo run:ios
 ```
 
-The app depends on the package in this repository (`file:../../packages/react-native`), and `metro.config.js` is set up for that link. In your own app, install `@fegig-tech/facescanner-react-native` from npm and you need no Metro changes.
+The app depends on the package in this repository (`file:../../packages/react-native`), and `metro.config.js` is set up for that link. In your own app, install `react-native-liveness` from npm and you need no Metro changes.
 
 If Metro cannot resolve the linked package on your machine, install a packed copy instead:
 
 ```sh
 cd ../../packages/react-native && npm pack
-cd ../../examples/expo && npm install ../../packages/react-native/fegig-tech-facescanner-react-native-1.0.0.tgz
+cd ../../examples/expo && npm install ../../packages/react-native/react-native-liveness-1.0.0.tgz
 ```
 
 The files that matter:

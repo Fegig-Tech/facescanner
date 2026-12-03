@@ -176,21 +176,21 @@ function check<T extends object>(group: string, values: T, rules: Record<keyof T
       value <= rule.max;
     if (!ok) {
       const bounds = `${rule.above ? 'more than' : 'at least'} ${rule.min} and at most ${rule.max}`;
-      throw new RangeError(`facescanner: ${group}.${String(key)} must be a number, ${bounds}; got ${String(value)}`);
+      throw new RangeError(`liveness: ${group}.${String(key)} must be a number, ${bounds}; got ${String(value)}`);
     }
   }
 }
 
 function wholeNumber(name: string, value: unknown): number {
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
-    throw new RangeError(`facescanner: ${name} must be a whole number of 0 or more, got ${String(value)}`);
+    throw new RangeError(`liveness: ${name} must be a whole number of 0 or more, got ${String(value)}`);
   }
   return value;
 }
 
 function ordered(group: string, low: string, lowValue: number, high: string, highValue: number): void {
   if (lowValue >= highValue) {
-    throw new RangeError(`facescanner: ${group}.${low} must be smaller than ${group}.${high}`);
+    throw new RangeError(`liveness: ${group}.${low} must be smaller than ${group}.${high}`);
   }
 }
 
@@ -198,15 +198,15 @@ function ordered(group: string, low: string, lowValue: number, high: string, hig
 function withSequence(config: LivenessConfig): LivenessConfig {
   const sequence = config.sequence;
   if (sequence === undefined) return config;
-  if (!Array.isArray(sequence)) throw new RangeError('facescanner: sequence must be an array');
+  if (!Array.isArray(sequence)) throw new RangeError('liveness: sequence must be an array');
   if (sequence.length === 0) {
-    throw new RangeError('facescanner: sequence is empty. For a scan with no actions, set actionCount: 0 instead');
+    throw new RangeError('liveness: sequence is empty. For a scan with no actions, set actionCount: 0 instead');
   }
-  if (config.actions !== undefined) throw new RangeError('facescanner: sequence cannot be combined with actions');
-  if (config.actionCount !== undefined) throw new RangeError('facescanner: sequence cannot be combined with actionCount');
-  if (config.randomize === true) throw new RangeError('facescanner: sequence cannot be combined with randomize: true');
+  if (config.actions !== undefined) throw new RangeError('liveness: sequence cannot be combined with actions');
+  if (config.actionCount !== undefined) throw new RangeError('liveness: sequence cannot be combined with actionCount');
+  if (config.randomize === true) throw new RangeError('liveness: sequence cannot be combined with randomize: true');
   if (config.substituteOnTimeout) {
-    throw new RangeError('facescanner: sequence cannot be combined with substituteOnTimeout');
+    throw new RangeError('liveness: sequence cannot be combined with substituteOnTimeout');
   }
   return { ...config, actions: sequence, randomize: false };
 }
@@ -215,18 +215,18 @@ export function resolveConfig(input: LivenessConfig = {}): ResolvedConfig {
   const config = withSequence(input);
   const mode: ScanMode = config.mode ?? 'liveness';
   const preset = MODE_PRESETS[mode];
-  if (!preset) throw new RangeError(`facescanner: unknown mode "${String(mode)}"`);
+  if (!preset) throw new RangeError(`liveness: unknown mode "${String(mode)}"`);
 
   const randomize = config.randomize ?? true;
   const requested = config.actions ?? preset.actions;
-  if (!Array.isArray(requested)) throw new RangeError('facescanner: actions must be an array');
+  if (!Array.isArray(requested)) throw new RangeError('liveness: actions must be an array');
   if (config.actions && requested.length === 0) {
     // An empty list is almost always a mistake (for example a server that sent nothing).
-    throw new RangeError('facescanner: actions is empty. For a scan with no actions, set actionCount: 0 instead');
+    throw new RangeError('liveness: actions is empty. For a scan with no actions, set actionCount: 0 instead');
   }
   for (const action of requested) {
     if (!ALL_ACTIONS.includes(action)) {
-      throw new RangeError(`facescanner: unknown action "${String(action)}"`);
+      throw new RangeError(`liveness: unknown action "${String(action)}"`);
     }
   }
   // A random pool is a set; a fixed sequence is taken exactly as given.
@@ -236,13 +236,13 @@ export function resolveConfig(input: LivenessConfig = {}): ResolvedConfig {
   const actionCount = wholeNumber('actionCount', config.actionCount ?? fallbackCount);
   if (actionCount > actions.length) {
     throw new RangeError(
-      `facescanner: actionCount is ${actionCount} but only ${actions.length} different action(s) are available`,
+      `liveness: actionCount is ${actionCount} but only ${actions.length} different action(s) are available`,
     );
   }
 
   // A fixed sequence (usually one your server issued) is never changed on the device.
   if (!randomize && config.substituteOnTimeout) {
-    throw new RangeError('facescanner: substituteOnTimeout cannot be used with randomize: false');
+    throw new RangeError('liveness: substituteOnTimeout cannot be used with randomize: false');
   }
   const substituteOnTimeout = randomize ? (config.substituteOnTimeout ?? preset.substituteOnTimeout) : false;
 
@@ -259,12 +259,12 @@ export function resolveConfig(input: LivenessConfig = {}): ResolvedConfig {
 
   const previewAspect = config.previewAspect ?? DEFAULT_PREVIEW_ASPECT;
   if (typeof previewAspect !== 'number' || !Number.isFinite(previewAspect) || previewAspect <= 0) {
-    throw new RangeError(`facescanner: previewAspect must be a positive number, got ${String(previewAspect)}`);
+    throw new RangeError(`liveness: previewAspect must be a positive number, got ${String(previewAspect)}`);
   }
 
   const captureActions = config.captureActions ?? preset.captureActions;
   if (captureActions !== 'none' && captureActions !== 'poses' && captureActions !== 'all') {
-    throw new RangeError(`facescanner: unknown captureActions "${String(captureActions)}"`);
+    throw new RangeError(`liveness: unknown captureActions "${String(captureActions)}"`);
   }
 
   return {

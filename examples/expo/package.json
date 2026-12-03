@@ -1,5 +1,5 @@
 {
-  "name": "facescanner-expo-example",
+  "name": "liveness-expo-example",
   "version": "1.0.0",
   "private": true,
   "main": "node_modules/expo/AppEntry.js",
@@ -9,7 +9,7 @@
     "ios": "expo run:ios"
   },
   "dependencies": {
-    "@fegig-tech/facescanner-react-native": "file:../../packages/react-native",
+    "react-native-liveness": "file:../../packages/react-native",
     "expo": "~54.0.0",
     "expo-build-properties": "~1.0.10",
     "expo-dev-client": "~6.0.21",
