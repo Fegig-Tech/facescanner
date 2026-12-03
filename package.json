@@ -1,6 +1,6 @@
 {
   "name": "facescanner",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Source for @fegig-tech/facescanner-react-native and @fegig-tech/facescanner-web.",
   "license": "MIT",

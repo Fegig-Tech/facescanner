@@ -8,6 +8,11 @@
 
 It is built for fintech, KYC onboarding, account recovery and any app that needs to know a real person is in front of the camera.
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Fegig-Tech/facescanner/main/docs/media/liveness-demo.gif" width="300" alt="A liveness check from start to finish: the scanner asks the person to move closer, turn their head to the left, smile and blink, then takes a photo and shows a tick" />
+</p>
+<p align="center"><sub>A whole liveness check. This recording is of the web scanner, with a drawn stand-in for a person so that no real face is shown. The React Native scanner runs the same flow with the same parts on screen: the oval, the progress ring, the coach face, the guidance text and the step markers.</sub></p>
+
 - **Three flows in one component:** enroll a face from several angles, authenticate with a scan that takes a few seconds, or run a standalone liveness check.
 - **Runs on the device.** No account, no API key, no per-check fee. Nothing is uploaded unless you upload it.
 - **Small.** A small amount of JavaScript and no native code of its own beyond the camera stack you install. No Skia, SVG, Reanimated, worklets or styling library, and no Babel changes.
@@ -175,7 +180,7 @@ A fixed order suits enrollment. For authentication and liveness checks keep the 
   substitutions: 0,   // actions swapped after a timeout
   brightness: 0.46,   // light level 0..1, or null if it could not be measured. How it is measured depends on the device
   score: 1,           // 1 = no friction at all. Not a spoof probability.
-  sdkVersion: '0.1.0',
+  sdkVersion: '1.0.0',
 }
 ```
 
@@ -399,7 +404,7 @@ Be clear with yourself and your users about what an on-device check can promise.
 
 The package targets VisionCamera 5, the maintained line. VisionCamera 4 is not supported.
 
-**Status of 0.1.0.** The engine, the session logic and this component are covered by an automated suite of more than 220 tests that drives whole flows with simulated faces.
+**Status of 1.0.0.** The engine, the session logic and this component are covered by an automated suite of more than 220 tests that drives whole flows with simulated faces.
 
 On a physical Android phone (OnePlus, Android 16) the example app was built and run on this stack: the camera starts, faces are detected at about 17 frames per second, a whole liveness flow (smile, turn right, turn left, final photo) completed, the photo is saved and displays upright, and left and right matched the instructions.
 

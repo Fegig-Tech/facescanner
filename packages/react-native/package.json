@@ -1,7 +1,7 @@
 {
   "name": "@fegig-tech/facescanner-react-native",
   "description": "Face liveness detection, face enrollment and face authentication for React Native and Expo. On-device, lightweight, no per-check fees.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "MIT",
   "author": "Fegig Tech",
   "homepage": "https://github.com/Fegig-Tech/facescanner#readme",

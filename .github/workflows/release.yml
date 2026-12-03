@@ -83,14 +83,36 @@ jobs:
       - name: Build
         run: npm run build
 
+      # A version that is already on npm is left alone, so the run can be repeated
+      # after a partial failure and the tag of a hand-published version still passes.
       - name: Publish @fegig-tech/facescanner-react-native
         working-directory: packages/react-native
-        run: npm publish --provenance --access public --ignore-scripts
+        run: |
+          if npm view "@fegig-tech/facescanner-react-native@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
+            echo "::notice::@fegig-tech/facescanner-react-native@$VERSION is already on npm, not publishing it again"
+          elif [ "$PRIVATE" = "true" ]; then
+            npm publish --access public --ignore-scripts
+          else
+            npm publish --provenance --access public --ignore-scripts
+          fi
         env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          # npm only attests provenance for public repositories.
+          PRIVATE: ${{ github.event.repository.private }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: Publish @fegig-tech/facescanner-web
         working-directory: packages/web
-        run: npm publish --provenance --access public --ignore-scripts
+        run: |
+          if npm view "@fegig-tech/facescanner-web@$VERSION" version 2>/dev/null | grep -qx "$VERSION"; then
+            echo "::notice::@fegig-tech/facescanner-web@$VERSION is already on npm, not publishing it again"
+          elif [ "$PRIVATE" = "true" ]; then
+            npm publish --access public --ignore-scripts
+          else
+            npm publish --provenance --access public --ignore-scripts
+          fi
         env:
+          VERSION: ${{ needs.verify.outputs.version }}
+          # npm only attests provenance for public repositories.
+          PRIVATE: ${{ github.event.repository.private }}
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

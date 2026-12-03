@@ -9,6 +9,11 @@
 
 It is made for fintech, KYC onboarding, account recovery and any product that needs to know a real person is in front of the camera, on **React Native / Expo (iOS and Android)** and in the **browser**.
 
+<p align="center">
+  <img src="./docs/media/liveness-demo.gif" width="300" alt="A liveness check from start to finish: the scanner asks the person to move closer, turn their head to the left, smile and blink, then takes a photo and shows a tick" />
+</p>
+<p align="center"><sub>A whole liveness check, recorded from the <a href="#try-it">web example</a>. The face is the example's drawn stand-in for a person, so no camera or real face is involved.</sub></p>
+
 ## Pick your package
 
 | You are building | Install | Docs |
@@ -48,6 +53,11 @@ mountFaceScanner(document.getElementById('scan')!, {
 **Guidance that tells the user what is wrong**
 
 A head-shaped oval to frame the face, and plain instructions: move closer to the camera, move away from the camera, move into the oval, it is too dark, too much light, only one face please, look straight, turn the other way. The light warning is a firm nudge, not a lock: after a few seconds it lets the user continue. A progress ring and step markers show how far along they are, and instructions are announced to screen readers.
+
+<p align="center">
+  <img src="./docs/media/scan-steps.png" width="900" alt="Four moments of a scan: move closer to the camera, turn your head to the left, smile, all done" />
+</p>
+<p align="center"><sub>The same scan in the light theme. The scanner follows the system's light or dark setting unless you give it your own colours.</sub></p>
 
 **Checks that make it harder to fool**
 
@@ -104,7 +114,7 @@ npm install
 npm run example:web        # then open http://localhost:5173
 ```
 
-Tick "Simulate a person" to watch a whole flow without a camera.
+Tick "Simulate a person" to watch a whole flow without a camera: a drawn face steps into view, comes closer and does what the scanner asks. The recording at the top of this page is that run.
 
 **On a phone**
 
@@ -112,7 +122,7 @@ Tick "Simulate a person" to watch a whole flow without a camera.
 
 ## Status
 
-Version 0.1.0 is the first release.
+Version 1.0.0 is the first release.
 
 | | State |
 | --- | --- |
@@ -152,7 +162,7 @@ npm run size        # how much code each package adds to an app
 
 `npm run build` compiles the source once and assembles `packages/*/dist`. The engine is compiled into each package rather than published separately, so an app installs exactly one package.
 
-**Releasing.** Bump `version` in the root and both package manifests and `SDK_VERSION` in `src/core/version.ts` (a test keeps them equal), add a section to `CHANGELOG.md`, then push a `v<version>` tag. The release workflow verifies and publishes both packages. The first publish of each package has to be done by hand so the names exist on npm.
+**Releasing.** Bump `version` in the root and both package manifests and `SDK_VERSION` in `src/core/version.ts` (a test keeps them equal), add a section to `CHANGELOG.md`, then push a `v<version>` tag. The release workflow verifies and publishes both packages, and leaves alone any package whose version is already on npm. The first publish of each package has to be done by hand so the names exist on npm.
 
 ## FAQ
 

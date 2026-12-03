@@ -4,7 +4,7 @@ Both packages, `@fegig-tech/facescanner-react-native` and `@fegig-tech/facescann
 
 ## [Unreleased]
 
-## [0.1.0]
+## [1.0.0] - 2026-12-03
 
 First release.
 
