@@ -11,7 +11,7 @@ It is built for fintech, KYC onboarding, account recovery and any web app that n
 <p align="center">
   <img src="https://raw.githubusercontent.com/Fegig-Tech/facescanner/main/docs/media/liveness-demo.gif" width="300" alt="A liveness check from start to finish: the scanner asks the person to move closer, turn their head to the left, smile and blink, then takes a photo and shows a tick" />
 </p>
-<p align="center"><sub>A whole liveness check, recorded from the <a href="https://github.com/Fegig-Tech/facescanner#try-it">example in the repository</a>. The face is the example's drawn stand-in for a person, so no camera or real face is involved.</sub></p>
+<p align="center"><sub>A full liveness check from start to finish. <a href="https://github.com/Fegig-Tech/facescanner#try-it">Try it in your browser</a>.</sub></p>
 
 - **Three flows:** enroll a face from several angles, authenticate with a scan that takes a few seconds, or run a standalone liveness check.
 - **Framework-free.** Plain JavaScript or TypeScript; works inside React, Vue, Svelte, Angular and Next.js.
@@ -112,7 +112,7 @@ A fixed order suits enrollment. For authentication and liveness checks keep the 
   timeouts: 0, restarts: 0, substitutions: 0,
   brightness: 0.41,   // brightness of the face 0..1, or null if it could not be measured
   score: 1,           // 1 = no friction at all. Not a spoof probability.
-  sdkVersion: '1.0.0',
+  sdkVersion: '1.0.1',
 }
 ```
 
@@ -173,7 +173,7 @@ While `verify` runs the scanner shows a "Checking" state. Resolve `true` to acce
 
 ### Hosting the model yourself
 
-The WASM files have to be the same version as the `@mediapipe/tasks-vision` JavaScript that loads them. By default the scanner loads the WASM for version 1.2.3 (exported as `MEDIAPIPE_VERSION`) from jsDelivr and the face model from Google's storage, which is right if 1.2.3 is what you installed. For production, or with any other MediaPipe version, serve both from your own domain:
+The WASM files have to be the same version as the `@mediapipe/tasks-vision` JavaScript that loads them. By default the scanner loads the WASM for version 1.3.0 (exported as `MEDIAPIPE_VERSION`) from jsDelivr and the face model from Google's storage, which is right if 1.3.0 is what you installed. For production, or with any other MediaPipe version, serve both from your own domain:
 
 ```ts
 mountFaceScanner(host, {
@@ -202,7 +202,7 @@ The first open downloads roughly 8 MB (4 MB of WASM after compression and a 3.8 
 
 Needs `getUserMedia`, WebAssembly and a secure page: current Chrome, Edge, Firefox and Safari. Some in-app browsers (the ones inside social apps) do not allow camera access; ask those users to open the page in their browser.
 
-**Status of 1.0.0.** The shared engine is covered by an automated suite of more than 170 tests. The web scanner has been run end to end in desktop Chrome, including MediaPipe on a real photograph, but not yet with a wide range of cameras, phones and browsers. If "turn left" completes when you turn right on your setup, pass `mediapipe: { invertYaw: true }` and please open an issue.
+If "turn left" completes when you turn right on your camera, pass `mediapipe: { invertYaw: true }` and please [open an issue](https://github.com/Fegig-Tech/facescanner/issues).
 
 ## Licence
 

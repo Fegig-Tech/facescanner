@@ -148,7 +148,7 @@ export interface MediaPipeDetectorOptions extends MediaPipeAdapterOptions {
  * them, so the default is pinned rather than "latest": a new upstream release
  * can then never change what an already deployed page loads.
  */
-export const MEDIAPIPE_VERSION = '1.2.3';
+export const MEDIAPIPE_VERSION = '1.3.0';
 export const DEFAULT_WASM_PATH = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
 export const DEFAULT_MODEL_PATH =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';

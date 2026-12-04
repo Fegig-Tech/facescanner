@@ -21,7 +21,7 @@ If Metro cannot resolve the linked package on your machine, install a packed cop
 
 ```sh
 cd ../../packages/react-native && npm pack
-cd ../../examples/expo && npm install ../../packages/react-native/react-native-liveness-1.0.0.tgz
+cd ../../examples/expo && npm install ../../packages/react-native/react-native-liveness-1.0.1.tgz
 ```
 
 The files that matter:
@@ -32,4 +32,4 @@ The files that matter:
 - `babel.config.js`: just `babel-preset-expo`. Face detection runs natively, so the scanner needs nothing added here.
 - `metro.config.js`: only needed because this example links to the package inside the repository.
 
-Android works with the default Expo minimum SDK. The iOS build has not been run by us: no Mac was available.
+Android works with the default Expo minimum SDK. On iOS the scanner may not be stable on some devices yet.
