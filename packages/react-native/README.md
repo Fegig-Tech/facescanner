@@ -180,7 +180,7 @@ A fixed order suits enrollment. For authentication and liveness checks keep the 
   substitutions: 0,   // actions swapped after a timeout
   brightness: 0.46,   // light level 0..1, or null if it could not be measured. How it is measured depends on the device
   score: 1,           // 1 = no friction at all. Not a spoof probability.
-  sdkVersion: '1.0.1',
+  sdkVersion: '1.0.2',
 }
 ```
 

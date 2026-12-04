@@ -130,10 +130,9 @@ export interface WebFaceDetector {
 export interface MediaPipeDetectorOptions extends MediaPipeAdapterOptions {
   /**
    * Folder that serves the MediaPipe WASM files. The default loads version
-   * `MEDIAPIPE_VERSION` from the jsDelivr CDN, which matches that version of
-   * `@mediapipe/tasks-vision` only. For production, or with any other version
-   * installed, copy `node_modules/@mediapipe/tasks-vision/wasm` to your own
-   * host and point this at it.
+   * `MEDIAPIPE_VERSION` from the jsDelivr CDN, the same version this package
+   * installs. For production, copy the `wasm` folder of that installed
+   * `@mediapipe/tasks-vision` to your own host and point this at it.
    */
   wasmPath?: string;
   /** URL of `face_landmarker.task`. Defaults to Google's hosted model. */
@@ -143,10 +142,11 @@ export interface MediaPipeDetectorOptions extends MediaPipeAdapterOptions {
 }
 
 /**
- * The `@mediapipe/tasks-vision` version this package is built and tested with.
- * The WASM files must come from the same version as the JavaScript that loads
- * them, so the default is pinned rather than "latest": a new upstream release
- * can then never change what an already deployed page loads.
+ * The `@mediapipe/tasks-vision` version this package is built and tested with,
+ * and the exact version it installs. The WASM files must come from the same
+ * version as the JavaScript that loads them, so both are pinned rather than
+ * "latest": a new upstream release can then never change what an app installs
+ * or what an already deployed page loads.
  */
 export const MEDIAPIPE_VERSION = '1.3.0';
 export const DEFAULT_WASM_PATH = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;

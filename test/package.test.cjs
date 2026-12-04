@@ -110,8 +110,10 @@ test('each package depends only on its own platform', () => {
     'react/jsx-runtime',
   ]);
 
-  // Everything a package imports is declared, so installs warn when it is missing.
-  assert.deepEqual(Object.keys(manifest('web').peerDependencies), ['@mediapipe/tasks-vision']);
+  // Everything a package imports is declared. MediaPipe comes with the web package,
+  // so an app always gets the version whose WASM the scanner loads.
+  assert.deepEqual(Object.keys(manifest('web').dependencies), ['@mediapipe/tasks-vision']);
+  assert.equal(manifest('web').peerDependencies, undefined, 'the web package asks the app for nothing');
   const nativePeers = Object.keys(manifest('react-native').peerDependencies);
   for (const name of ['react', 'react-native', 'react-native-vision-camera', 'react-native-vision-camera-face-detector']) {
     assert.ok(nativePeers.includes(name), `${name} is a peer dependency`);
@@ -121,7 +123,7 @@ test('each package depends only on its own platform', () => {
   assert.ok(nativePeers.includes('react-native-nitro-image'));
   // Detection runs natively: no worklets runtime or Babel plugin is asked of the app.
   assert.ok(!nativePeers.some((name) => name.includes('worklets')), 'no worklets library is required');
-  for (const key of Object.keys(packages)) assert.equal(manifest(key).dependencies, undefined, `${key} has no runtime dependencies`);
+  assert.equal(manifest('react-native').dependencies, undefined, 'react-native has no runtime dependencies');
 });
 
 test('the default MediaPipe WASM is pinned to the version this package is tested with', () => {
@@ -132,8 +134,11 @@ test('the default MediaPipe WASM is pinned to the version this package is tested
   assert.equal(web.MEDIAPIPE_VERSION, installed, 'update MEDIAPIPE_VERSION when the MediaPipe dev dependency changes');
   assert.ok(web.DEFAULT_WASM_PATH.includes('@' + installed + '/wasm'), web.DEFAULT_WASM_PATH);
   assert.ok(!web.DEFAULT_WASM_PATH.includes('latest'), 'never "latest": a new upstream release must not change deployed pages');
-  assert.equal(manifest('web').peerDependencies['@mediapipe/tasks-vision'], '^' + installed);
-  assert.equal(manifest('web').peerDependenciesMeta, undefined, 'bundlers resolve the import, so it is not optional');
+  // An exact version, not a range: the JavaScript an app installs is then always the
+  // version whose WASM the scanner downloads, whatever MediaPipe releases later.
+  assert.equal(manifest('web').dependencies['@mediapipe/tasks-vision'], installed, 'MediaPipe is pinned to an exact version');
+  const rootManifest = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.equal(rootManifest.devDependencies['@mediapipe/tasks-vision'], installed, 'the tests run against that exact version');
 });
 
 test('the web package can be imported where there is no page (server rendering)', () => {
