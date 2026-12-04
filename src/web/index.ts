@@ -2,7 +2,7 @@
  * liveness-web
  *
  * Framework-free: works in plain pages and inside React, Vue, Svelte or Angular.
- * Needs `@mediapipe/tasks-vision` installed unless you pass your own `detector`.
+ * Installs `@mediapipe/tasks-vision` at the exact version it is tested with.
  */
 export { mountFaceScanner } from './FaceScanner';
 export type { WebFaceScanner, WebPhoto, WebScanResult, WebScannerOptions, WebTheme } from './FaceScanner';

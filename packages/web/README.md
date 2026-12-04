@@ -26,8 +26,10 @@ It is built for fintech, KYC onboarding, account recovery and any web app that n
 ## Install
 
 ```sh
-npm install liveness-web @mediapipe/tasks-vision
+npm install liveness-web
 ```
+
+MediaPipe (`@mediapipe/tasks-vision`) comes with it, at the exact version the scanner is tested with.
 
 ## Quick start
 
@@ -112,7 +114,7 @@ A fixed order suits enrollment. For authentication and liveness checks keep the 
   timeouts: 0, restarts: 0, substitutions: 0,
   brightness: 0.41,   // brightness of the face 0..1, or null if it could not be measured
   score: 1,           // 1 = no friction at all. Not a spoof probability.
-  sdkVersion: '1.0.1',
+  sdkVersion: '1.0.2',
 }
 ```
 
@@ -166,23 +168,25 @@ While `verify` runs the scanner shows a "Checking" state. Resolve `true` to acce
 | `strings` | English | Translate or re-word any text |
 | `theme` | follows light/dark | `background`, `text`, `accent`, `success`, `danger`, `track`, `fontFamily`… |
 | `mediapipe` | CDN | `{ wasmPath, modelPath, delegate, blinkGain, smileGain, invertYaw, invertPitch }` |
-| `detector` | MediaPipe | Your own face detector (`@mediapipe/tasks-vision` still has to be installed, because bundlers resolve the import) |
+| `detector` | MediaPipe | Your own face detector |
 | `stream` | | A `MediaStream` you already have |
 | `videoConstraints` | front camera, 1280×720 | Extra `getUserMedia` constraints |
 | `jpegQuality` | `0.92` | Quality of captured photos |
 
 ### Hosting the model yourself
 
-The WASM files have to be the same version as the `@mediapipe/tasks-vision` JavaScript that loads them. By default the scanner loads the WASM for version 1.3.0 (exported as `MEDIAPIPE_VERSION`) from jsDelivr and the face model from Google's storage, which is right if 1.3.0 is what you installed. For production, or with any other MediaPipe version, serve both from your own domain:
+By default the scanner loads MediaPipe's WASM files from jsDelivr, for the same version the package installs (exported as `MEDIAPIPE_VERSION`), and the face model from Google's storage. For production, serve both from your own domain:
 
 ```ts
 mountFaceScanner(host, {
   mediapipe: {
-    wasmPath: '/vendor/mediapipe/wasm',                     // copy of node_modules/@mediapipe/tasks-vision/wasm
+    wasmPath: '/vendor/mediapipe/wasm',                     // copy of node_modules/@mediapipe/tasks-vision/wasm (*)
     modelPath: '/vendor/mediapipe/face_landmarker.task',
   },
 });
 ```
+
+(*) If your app also installs a different MediaPipe version itself, copy `node_modules/liveness-web/node_modules/@mediapipe/tasks-vision/wasm` instead: the WASM has to match the version `liveness-web` uses.
 
 The first open downloads roughly 8 MB (4 MB of WASM after compression and a 3.8 MB model). Browsers cache both.
 

@@ -4,6 +4,12 @@ Both packages, `react-native-liveness` and `liveness-web`, are released together
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-04
+
+### Changed
+
+- `liveness-web` now installs MediaPipe (`@mediapipe/tasks-vision`) itself, pinned to exactly the version it is tested with (1.3.0). Before, the app installed MediaPipe, and a new MediaPipe release put the JavaScript out of step with the WASM the scanner downloads, which is what 1.0.1 had to fix. Install with `npm install liveness-web`; if you installed `@mediapipe/tasks-vision` only for this package, you can remove it.
+
 ## [1.0.1] - 2026-12-04
 
 ### Changed

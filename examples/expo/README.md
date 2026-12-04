@@ -21,7 +21,7 @@ If Metro cannot resolve the linked package on your machine, install a packed cop
 
 ```sh
 cd ../../packages/react-native && npm pack
-cd ../../examples/expo && npm install ../../packages/react-native/react-native-liveness-1.0.1.tgz
+cd ../../examples/expo && npm install ../../packages/react-native/react-native-liveness-1.0.2.tgz
 ```
 
 The files that matter:
