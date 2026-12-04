@@ -8,6 +8,7 @@ Both packages, `react-native-liveness` and `liveness-web`, are released together
 
 ### Changed
 
+- MediaPipe 1.3.0: the web scanner now loads the 1.3.0 WASM by default and asks for `@mediapipe/tasks-vision` ^1.3.0, the version a fresh install gets since its release on 3 December. Version 1.0.0 still loaded the 1.2.3 WASM, which does not match a fresh install.
 - Shorter status notes and image captions in the READMEs. The scanner works on Android and in current browsers, and may not be stable on some iOS devices yet.
 - Releases are now staged on npm by the release workflow through trusted publishing, and go live once a maintainer approves them.
 

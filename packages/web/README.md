@@ -173,7 +173,7 @@ While `verify` runs the scanner shows a "Checking" state. Resolve `true` to acce
 
 ### Hosting the model yourself
 
-The WASM files have to be the same version as the `@mediapipe/tasks-vision` JavaScript that loads them. By default the scanner loads the WASM for version 1.2.3 (exported as `MEDIAPIPE_VERSION`) from jsDelivr and the face model from Google's storage, which is right if 1.2.3 is what you installed. For production, or with any other MediaPipe version, serve both from your own domain:
+The WASM files have to be the same version as the `@mediapipe/tasks-vision` JavaScript that loads them. By default the scanner loads the WASM for version 1.3.0 (exported as `MEDIAPIPE_VERSION`) from jsDelivr and the face model from Google's storage, which is right if 1.3.0 is what you installed. For production, or with any other MediaPipe version, serve both from your own domain:
 
 ```ts
 mountFaceScanner(host, {
