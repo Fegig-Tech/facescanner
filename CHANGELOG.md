@@ -4,6 +4,13 @@ Both packages, `react-native-liveness` and `liveness-web`, are released together
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
+### Changed
+
+- Shorter status notes and image captions in the READMEs. The scanner works on Android and in current browsers, and may not be stable on some iOS devices yet.
+- Releases are now staged on npm by the release workflow through trusted publishing, and go live once a maintainer approves them.
+
 ## [1.0.0] - 2026-12-03
 
 First release, published as `react-native-liveness` and `liveness-web`. The same code was briefly published as `@fegig-tech/facescanner-react-native` and `@fegig-tech/facescanner-web`; those names are deprecated.

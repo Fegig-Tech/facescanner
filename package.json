@@ -1,6 +1,6 @@
 {
   "name": "liveness",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Source for react-native-liveness and liveness-web.",
   "license": "MIT",

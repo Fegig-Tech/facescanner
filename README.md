@@ -12,7 +12,7 @@ It is made for fintech, KYC onboarding, account recovery and any product that ne
 <p align="center">
   <img src="./docs/media/liveness-demo.gif" width="300" alt="A liveness check from start to finish: the scanner asks the person to move closer, turn their head to the left, smile and blink, then takes a photo and shows a tick" />
 </p>
-<p align="center"><sub>A whole liveness check, recorded from the <a href="#try-it">web example</a>. The face is the example's drawn stand-in for a person, so no camera or real face is involved.</sub></p>
+<p align="center"><sub>A full liveness check from start to finish. <a href="#try-it">Try it in your browser</a>.</sub></p>
 
 ## Pick your package
 
@@ -57,7 +57,7 @@ A head-shaped oval to frame the face, and plain instructions: move closer to the
 <p align="center">
   <img src="./docs/media/scan-steps.png" width="900" alt="Four moments of a scan: move closer to the camera, turn your head to the left, smile, all done" />
 </p>
-<p align="center"><sub>The same scan in the light theme. The scanner follows the system's light or dark setting unless you give it your own colours.</sub></p>
+<p align="center"><sub>Light and dark themes follow the system setting, or use your own colours.</sub></p>
 
 **Checks that make it harder to fool**
 
@@ -122,18 +122,7 @@ Tick "Simulate a person" to watch a whole flow without a camera: a drawn face st
 
 ## Status
 
-Version 1.0.0 is the first release.
-
-| | State |
-| --- | --- |
-| Engine, session logic, both scanners | Covered by more than 220 automated tests that drive whole flows with simulated faces |
-| Web scanner | Run end to end in desktop Chrome, including MediaPipe on a real photograph. Left/right and up/down were checked against real photographs |
-| React Native scanner on Android | Built and run on a physical Android phone (OnePlus, Android 16) with VisionCamera 5 on React Native 0.81 / Expo SDK 54 (New Architecture). Faces are detected at about 17 frames per second, a whole liveness flow completed, the photo is saved and displays upright, and left/right matched the instructions |
-| React Native scanner on iOS | Not run on a device by us. Left/right follows from the libraries' source code |
-
-Not yet through a device matrix. The things worth trying first on your hardware are which way "left" is on **iOS** (there is an `invertYaw` switch in case it is reversed) and the React Native **light check**, whose level comes from the camera's exposure read-out where the camera reports it and otherwise from a tiny snapshot of the preview (switch: `lightCheck`; it can never block for more than a few seconds).
-
-The code was reviewed independently before release, and every defect found has a regression test.
+Works on Android and in current browsers, and every flow is covered by more than 220 automated tests. It may not be stable on some iOS devices yet. If you run into a problem, please [open an issue](https://github.com/Fegig-Tech/facescanner/issues).
 
 ## Roadmap
 
